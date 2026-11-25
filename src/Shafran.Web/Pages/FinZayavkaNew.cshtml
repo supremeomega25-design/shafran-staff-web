@@ -1,0 +1,13 @@
+@page "/fin_zayavka_new.php"
+@model FinZayavkaNewModel
+@{ ViewData["Title"] = U.T("Yangi murojaat"); }
+<h3>@U.T("Yangi murojaat")</h3>
+<form method="post" enctype="multipart/form-data" class="form">
+    <input type="hidden" name="author_id" value="@U.Me!.Id" />
+    <table class="form-table">
+        <tr><td>@U.T("Matn")</td><td><textarea name="text" rows="5" cols="60" required></textarea></td></tr>
+        <tr><td>@U.T("Miqdori")</td><td><input type="number" name="summa" step="0.01" min="0" required /></td></tr>
+        <tr><td>@U.T("Muddat")</td><td><input type="date" name="deadline" value="@D(Clock.Today.AddDays(3))" required /></td></tr>
+    </table>
+    <input type="submit" value="@U.T("Yuborish")" />
+</form>

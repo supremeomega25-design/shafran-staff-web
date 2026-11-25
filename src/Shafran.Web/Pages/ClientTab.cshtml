@@ -1,0 +1,45 @@
+@page "/client_tab.php"
+@model ClientTabModel
+@{
+    ViewData["Title"] = U.T("Jadval");
+    var ann = Model.Announcement;
+}
+@if (!string.IsNullOrWhiteSpace(ann)) { <div class="banner"><marquee>@ann</marquee></div> }
+<h3>@U.T("Jadval") @Model.Client?.FullName</h3>
+<form method="post" enctype="multipart/form-data" class="form">
+    @if (U.IsManager)
+    {
+        <span>Mijoz:</span>
+        <select name="admin_view_client" onchange="this.form.submit()"><option value="NOT"></option>
+            @foreach (var c in Model.Clients) { <option value="@c.Id" selected="@(c.Id == Model.Client?.Id)">@c.FullName</option> }
+        </select>
+    }
+    <input type="hidden" name="by" value="@Model.By" />
+    <input type="date" name="d1" value="@D(Model.D1)" />
+    <input type="date" name="d2" value="@D(Model.D2)" />
+    <input type="submit" value="@U.T("Filtr")" />
+</form>
+@if (Model.Client != null)
+{
+    <div class="cats">
+        [ <a href="@Model.TabUrl("products")" class="@(Model.By == "products" ? "on" : "")">@U.T("Mahsulotlar bo'yicha")</a>
+        | <a href="@Model.TabUrl("producers")" class="@(Model.By == "producers" ? "on" : "")">@U.T("Ishlab chiqaruvchilar bo'yicha")</a>
+        | <a href="@Model.TabUrl("suppliers")" class="@(Model.By == "suppliers" ? "on" : "")">@U.T("Ta'minotchilar bo'yicha")</a> ]
+    </div>
+    <h4>@U.T("Filial")</h4>
+    <table class="grid sortable">
+        <thead><tr><th>@U.T("Filial")</th><th>@U.T("Soni")</th><th>@U.T("Savdo")</th><th>@U.T("Qoldiq")</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.ByBranch) { <tr><td>@r.Name</td><td class="num">@Num(r.Qty)</td><td class="num">@Money(r.Sale)</td><td class="num">@Num(r.Stock)</td></tr> }
+        </tbody>
+        <tfoot><tr><th></th><th class="num">@Num(Model.ByBranch.Sum(x => x.Qty))</th><th class="num">@Money(Model.ByBranch.Sum(x => x.Sale))</th><th class="num">@Num(Model.ByBranch.Sum(x => x.Stock))</th></tr></tfoot>
+    </table>
+    <h4>@U.T(Model.By switch { "producers" => "Ishlab chiqaruvchilar bo'yicha", "suppliers" => "Ta'minotchilar bo'yicha", _ => "Mahsulotlar bo'yicha" })</h4>
+    <table class="grid sortable">
+        <thead><tr><th>№</th><th>@U.T("Nomi")</th><th>@U.T("Soni")</th><th>@U.T("Savdo")</th><th>@U.T("Qoldiq")</th></tr></thead>
+        <tbody>
+        @{ var i = 0; }
+        @foreach (var r in Model.Rows) { i++; <tr><td>@i</td><td>@r.Name</td><td class="num">@Num(r.Qty)</td><td class="num">@Money(r.Sale)</td><td class="num">@Num(r.Stock)</td></tr> }
+        </tbody>
+    </table>
+}

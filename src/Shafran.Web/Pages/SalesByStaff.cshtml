@@ -1,0 +1,22 @@
+@page "/sales_by_staff.php"
+@model SalesByStaffModel
+@{ ViewData["Title"] = U.T("Xodimlar bo'yicha (kunlaro)"); int i = 0; }
+<h3>@U.T("Xodimlar bo'yicha (kunlaro)") <small>@D(Model.From) — @D(Model.To)</small></h3>
+<div class="scroll-x">
+<table class="grid small">
+    <thead><tr><th></th>
+        <th><a href="?sort_mode=name">@U.T("Xodim")</a></th>
+        @foreach (var d in Model.Days) { <th>@d.ToString("dd.MM")</th> }
+        <th><a href="?sort_mode=sale">@U.T("Savdo")</a></th>
+        <th><a href="?sort_mode=profit">@U.T("Foyda")</a></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        i++;
+        <tr><td>@i</td><td class="nowrap">@r.name</td>
+            @foreach (var d in Model.Days) { <td class="num">@(r.cells.TryGetValue(d, out var c) ? Money(c.sale) : "")</td> }
+            <td class="num"><b>@Money(r.total)</b></td><td class="num">@Money(r.profit)</td></tr>
+    }
+    </tbody>
+</table>
+</div>

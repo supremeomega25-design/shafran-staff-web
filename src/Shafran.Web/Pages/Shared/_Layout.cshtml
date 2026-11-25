@@ -1,0 +1,122 @@
+@{
+    var me = U.Me;
+    string Q(int l) => "?lang=" + l;
+}
+<!DOCTYPE html>
+<html lang="@(U.Lang == 1 ? "ru" : "uz")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] ?? "Dashboard")</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600|Montserrat:300,600,700" />
+    <link rel="stylesheet" href="~/css/menu.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/doska.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+@if (me != null)
+{
+    <div class="header">
+        <a class="banner-logo" href="/index_main.php" title="Shafran"><img src="/img/logo.svg" alt="" /><span class="brand"><b>Shafran</b> <span>| DORIXONA</span></span></a>
+        <div class="userbox">
+            <span class="me">@me.FullName <small>@me.Id</small></span>
+            <a class="logout" href="/logout.php" title="@U.T("Chiqish")"><img src="/img/logout.svg" alt="" /></a>
+            <span class="langs">
+                <a href="@Q(1)" class="@(U.Lang == 1 ? "on" : "")">Рус</a>
+                <a href="@Q(2)" class="@(U.Lang == 2 ? "on" : "")">Ўзб</a>
+                <a href="@Q(3)" class="@(U.Lang == 3 ? "on" : "")">O'zb</a>
+            </span>
+        </div>
+    </div>
+
+    <ul id="menu">
+        <li><a href="/index.php">@U.T("Doska")</a></li>
+        <li><a href="#url">@U.T("Vazifalar")</a>
+            <ul>
+                <li><a href="/doska_new.php">@U.T("Kiritish")</a></li>
+                <li><a href="/stat.php">@U.T("Statistika")</a></li>
+                <li><a href="/index.php?mode=2">@U.T("Ijrochi tomondan tasdiqlanmagan")</a></li>
+                <li><a href="/index.php?mode=3">@U.T("Yakunlangan")</a></li>
+                <li><a href="/index.php?mode=4">@U.T("Muddati o'tgan")</a></li>
+                <li><a href="/line_edit.php">@U.T("E'lon")</a></li>
+                <li><a href="/project.php">@U.T("Loyihalar")</a></li>
+            </ul>
+        </li>
+        <li><a href="#url">@U.T("Murojaatlar")</a>
+            <ul>
+                <li><a href="/zayavka.php">@U.T("Murojaatlar")</a></li>
+                <li><a href="/zayavka_new.php">@U.T("Kiritish")</a></li>
+            </ul>
+        </li>
+        <li><a href="#url">@U.T("Moliya")</a>
+            <ul>
+                @if (U.IsManager)
+                {
+                    <li><a href="/fin.php">@U.T("Orderlar ruyxati")</a></li>
+                    <li><a href="/fin_new.php">@U.T("Yangi order")</a></li>
+                    <li><a href="/fin_org.php">@U.T("Tashkilotlar")</a></li>
+                }
+                <li><a href="/fin_zayavka.php">@U.T("Murojaatlar ruyxati")</a></li>
+                <li><a href="/fin_zayavka_new.php">@U.T("Yangi murojaat")</a></li>
+                @if (U.IsManager)
+                {
+                    <li><a href="/fin_cash_updater.php">@U.T("Prochiylarni yangilash")</a></li>
+                    <li><a href="/subreport.php">@U.T("Podotchet")</a></li>
+                }
+            </ul>
+        </li>
+        <li><a href="#url">@U.T("Mijoz")</a>
+            <ul>
+                <li><a href="/client.php">@U.T("Yuklash")</a></li>
+                <li><a href="/client_dwl_status.php">@U.T("Yuklash holati")</a></li>
+                @if (U.IsAdmin) { <li><a href="/inbox.php">Inbox (server → sayt)</a></li> }
+                <li><a href="/client_admin.php">@U.T("Ruxsat")</a></li>
+                <li><a href="/client_list.php">@U.T("Mijozlar")</a></li>
+                <li><a href="/client_tab.php">@U.T("Jadval")</a></li>
+                <li><a href="/client_line_edit.php">@U.T("E'lon")</a></li>
+            </ul>
+        </li>
+        <li><a href="#url">@U.T("Savdo")</a>
+            <ul>
+                <li><a href="/sales.php">@U.T("Aptekalar bo'yicha (oydan boshlab)")</a></li>
+                <li><a href="/sales_monthly.php">@U.T("Aptekalar bo'yicha (Ohirgi 12 oy)")</a></li>
+                <li><a href="/sales_by_staff.php">@U.T("Xodimlar bo'yicha (kunlaro)")</a></li>
+                <li><a href="/sales_by_staff_month.php">@U.T("Xodimlar bo'yicha (oy boshidan)")</a></li>
+            </ul>
+        </li>
+        <li><a href="#url">@U.T("Info")</a>
+            <ul>
+                <li><a href="/staff_log.php">@U.T("Davomat jurnali")</a></li>
+                <li><a href="/timesheet.php">@U.T("Timesheet")</a></li>
+                <li><a href="/staff_apteka.php">@U.T("Xodimlar")</a></li>
+                <li><a href="/viola.php">@U.T("Qoidabuzarlik")</a></li>
+                <li><a href="/izlish_apt.php">@U.T("Ortiqcha / muhimliklar")</a></li>
+                <li><a href="/subreport_new.php">@U.T("Berish / olish")</a></li>
+                <li><a href="/map.php">@U.T("Filiallar xaritasi")</a></li>
+                @if (ViewContext.HttpContext.RequestServices.GetService<IConfiguration>()?["Links:Drive"] is { Length: > 0 } drive)
+                {
+                    <li><a href="@drive" target="_blank" rel="noopener">Google Drive</a></li>
+                }
+            </ul>
+        </li>
+        @if (U.IsAdmin)
+        {
+            <li><a href="#url">Admin</a>
+                <ul>
+                    <li><a href="/users.php">@U.T("Foydalanuvchilar")</a></li>
+                    <li><a href="/filials.php">@U.T("Felilallar")</a></li>
+                    <li><a href="/migrate.php">Ko'chirish (eski sayt)</a></li>
+                    <li><a href="/about.php">@U.T("Loyiha haqida")</a></li>
+                    <li><a href="/logs.php">Loglar</a></li>
+                </ul>
+            </li>
+        }
+    </ul>
+}
+<div class="content">
+    @RenderBody()
+</div>
+<script src="~/js/sort.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

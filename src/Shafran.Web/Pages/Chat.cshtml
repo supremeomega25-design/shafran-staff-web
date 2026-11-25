@@ -1,0 +1,22 @@
+@page "/chat.php"
+@model ChatModel
+@{ Layout = "_Popup"; ViewData["Title"] = "Chat " + Model.Item.Id; }
+<div class="chat">
+    <div class="chat-head"><b>@Model.Item.Id</b> @Model.Item.Text</div>
+    <div class="msgs">
+        @foreach (var m in Model.Messages)
+        {
+            <div class="msg @(m.AuthorId == U.Me!.Id ? "mine" : "")">
+                <span class="who">@m.Author?.FullName</span> <span class="when">@Dt(m.CreatedAt)</span>
+                <div>@m.Text</div>
+            </div>
+        }
+    </div>
+    <form method="post">
+        <input type="text" name="text" autofocus required autocomplete="off" />
+        <input type="hidden" name="author_id" value="@U.Me!.Id" />
+        <input type="hidden" name="doska_id" value="@Model.Item.Id" />
+        <input type="submit" value="@U.T("Yuborish")" />
+    </form>
+</div>
+<script>var m=document.querySelector('.msgs');m.scrollTop=m.scrollHeight;</script>

@@ -1,0 +1,23 @@
+@page "/fin_cash_updater.php"
+@model FinCashUpdaterModel
+@{ ViewData["Title"] = U.T("Prochiylarni yangilash"); var rows = Model.Rows.Append(new CashPlace()).ToList(); }
+<h3>@U.T("Prochiylarni yangilash")</h3>
+<form method="post" class="form">
+<table class="grid">
+    <thead><tr><th>№</th><th>Joy</th><th>Сумма</th><th>Yangilangan</th></tr></thead>
+    <tbody>
+    @foreach (var p in rows)
+    {
+        <tr>
+            <td><input type="hidden" name="place_id" value="@p.Id" /><input type="number" name="sort" value="@p.Sort" style="width:50px" /></td>
+            <td><input type="text" name="name" value="@p.Name" size="30" placeholder="@(p.Id == 0 ? "+ yangi joy" : "")" /></td>
+            <td><input type="text" name="amount" value="@(p.Id == 0 ? "" : p.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" style="width:140px" class="num" /></td>
+            <td><small>@(p.Id == 0 ? "" : Dt(p.UpdatedAt))</small></td>
+        </tr>
+    }
+    </tbody>
+    <tfoot><tr><td></td><td><b>Итого</b></td><td class="num"><b>@Sum(Model.Rows.Sum(x => x.Amount))</b></td><td></td></tr></tfoot>
+</table>
+<p><small>Nomini o'chirsangiz — joy o'chiriladi.</small></p>
+<input type="submit" value="Saqlash" />
+</form>

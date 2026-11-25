@@ -1,0 +1,17 @@
+@page "/upload.php"
+@model UploadModel
+@{ Layout = "_Popup"; ViewData["Title"] = U.T("Faylni biriktirish"); }
+<div class="upload">
+    <h4>@Model.TaskId — @U.T("Faylni biriktirish")</h4>
+    @if (Model.Done) { <p class="ok">OK</p> }
+    @if (Model.Error != null) { <p class="err">@Model.Error</p> }
+    <form method="post" enctype="multipart/form-data">
+        <input type="file" name="fileToUpload" required />
+        <input type="hidden" name="id" value="@Model.TaskId" />
+        <input type="hidden" name="lang" value="@U.Lang" />
+        <input type="submit" name="submit" value="@U.T("Yuklash")" />
+    </form>
+    <ul>
+        @foreach (var f in Model.Files) { <li><a href="/file.php?id=@f.Id" target="_blank">@f.FileName</a> <small>@Dt(f.CreatedAt)</small></li> }
+    </ul>
+</div>

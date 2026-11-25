@@ -1,0 +1,32 @@
+@page "/sales.php"
+@model SalesModel
+@{
+    ViewData["Title"] = U.T("Aptekalar bo'yicha (oydan boshlab)");
+    string Mk(IEnumerable<SalesRow> rows) { var s = rows.Sum(x => x.Sale); var p = rows.Sum(x => x.Profit); return s - p == 0 ? "0.00" : (p / (s - p) * 100).ToString("0.00"); }
+}
+@if (U.CanUploadSales)
+{
+    <form method="post" enctype="multipart/form-data" class="form">
+        SALE.XML: <input type="file" name="fileToUpload" accept=".xml,.zip" required /> <input type="submit" value="@U.T("Yuklash")" />
+        @if (Model.Msg != null) { <span class="msg-ok">@Model.Msg</span> }
+    </form>
+}
+@if (Model.LastDay == null) { <p class="empty">SALE.XML hali yuklanmagan</p> }
+
+@foreach (var (title, rows) in new[] { (Model.Day.Count > 0 ? D(Model.LastDay) : null, Model.Day), (D(Model.From) + " — " + D(Model.To), Model.Rows) })
+{
+    if (title == null) { continue; }
+    int i = 0;
+    <h3>@title</h3>
+    <table class="grid sortable">
+        <thead><tr><th></th><th>@U.T("Filial")</th><th>@U.T("Savdo")</th><th>@U.T("Foyda")</th><th>@U.T("Nacenka")</th></tr></thead>
+        <tbody>
+        @foreach (var r in rows)
+        {
+            i++;
+            <tr><td>@i</td><td>@r.Name</td><td class="num">@Money(r.Sale)</td><td class="num">@Money(r.Profit)</td><td class="num">@r.Markup.ToString("0.00")</td></tr>
+        }
+        </tbody>
+        <tfoot><tr><th></th><th>@U.T("Jami")</th><th class="num">@Money(rows.Sum(x => x.Sale))</th><th class="num">@Money(rows.Sum(x => x.Profit))</th><th class="num">@Mk(rows)</th></tr></tfoot>
+    </table>
+}

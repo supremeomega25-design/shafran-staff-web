@@ -1,0 +1,25 @@
+@page "/project.php"
+@model ProjectModel
+@{ ViewData["Title"] = U.T("Loyihalar"); }
+<h3>@U.T("Loyihalar")</h3>
+@if (U.IsManager)
+{
+    <form method="post" enctype="multipart/form-data" class="form">
+        <input type="text" name="text" placeholder="@U.T("Nomi")" required size="50" />
+        <input type="submit" value="@U.T("Qo'shish")" />
+    </form>
+}
+<table class="grid sortable">
+    <thead><tr><th>ID</th><th>@U.T("Nomi")</th><th>@U.T("Muallif")</th><th>@U.T("Bajarildi")</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr>
+            <td>@r.Id</td>
+            <td><a href="/index.php?mode=0&project_id=@r.Id">@r.Name</a></td>
+            <td>@r.Author</td>
+            <td>@r.Closed / @r.Total</td>
+        </tr>
+    }
+    </tbody>
+</table>

@@ -1,0 +1,31 @@
+@page "/izlish_apt.php"
+@model IzlishAptModel
+@{ ViewData["Title"] = U.T("Ortiqcha tovarlar"); int i = 0; }
+<h3>@U.T("Ortiqcha tovarlar")</h3>
+<form method="post" enctype="multipart/form-data" class="form">
+    @U.T("Qayerdan"):
+    <select name="filtr_fil"><option value="">@U.T("BARCHASI")</option>@foreach (var b in Model.Branches) { <option value="@Model.Code(b)" selected="@(Model.Code(b) == Model.Fil)">@b.Name</option> }</select>
+    @U.T("Turi"):
+    <select name="filtr_type">
+        <option value="1" selected="@(Model.Type == 1)">30 kun sotilmagan</option>
+        <option value="2" selected="@(Model.Type == 2)">60 kun sotilmagan</option>
+        <option value="3" selected="@(Model.Type == 3)">Muddati 90 kundan kam</option>
+    </select>
+    @U.T("Qayerga"):
+    <select name="filtr_fil2"><option value="">@U.T("BARCHASI")</option>@foreach (var b in Model.Branches) { <option value="@Model.Code(b)" selected="@(Model.Code(b) == Model.Fil2)">@b.Name</option> }</select>
+    <input type="submit" value="@U.T("Filtr")" />
+</form>
+@if (Model.Searched)
+{
+    <table class="grid sortable">
+        <thead><tr><th>№</th><th>@U.T("Nomi")</th><th>@U.T("Qayerdan")</th><th>@U.T("Qoldiq")</th><th>@U.T("Summa")</th><th>Muddat</th><th>@U.T("Qayerga")</th><th>@U.T("Savdo") (@U.T("Soni"))</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.Rows)
+        {
+            i++;
+            <tr><td>@i</td><td>@r.Good</td><td>@r.Branch</td><td class="num">@Num(r.Qty)</td><td class="num">@Money(r.Cost)</td><td>@D(r.Expiry)</td><td>@r.TargetBranch</td><td class="num">@(r.TargetSold > 0 ? Num(r.TargetSold) : "")</td></tr>
+        }
+        </tbody>
+        <tfoot><tr><th colspan="4"></th><th class="num">@Money(Model.Rows.Sum(x => x.Cost))</th><th colspan="3"></th></tr></tfoot>
+    </table>
+}

@@ -1,0 +1,19 @@
+@page "/viola.php"
+@model ViolaModel
+@{ ViewData["Title"] = U.T("Qoidabuzarliklar"); }
+<h3>@U.T("Qoidabuzarliklar") @if (U.IsManager) { <a class="btn" href="/viola_new.php">+ @U.T("Qo'shish")</a> }</h3>
+<form method="post" enctype="multipart/form-data" class="form">
+    <partial name="_StaffFilter" model="(Model.F, Model.StaffList, Model.Branches)" />
+    <input type="date" name="filtr_date1" value="@D(Model.F.D1)" />
+    <input type="date" name="filtr_date2" value="@D(Model.F.D2)" />
+    <input type="submit" value="@U.T("Filtr")" />
+</form>
+<table class="grid sortable">
+    <thead><tr><th>@U.T("Sana")</th><th>@U.T("Xodim")</th><th>@U.T("Filial")</th><th>@U.T("Matn")</th><th>@U.T("Muallif")</th></tr></thead>
+    <tbody>
+    @foreach (var v in Model.Rows)
+    {
+        <tr><td>@D(v.Date)</td><td>@v.Violator?.FullName</td><td>@v.Violator?.Branch?.Name</td><td>@v.Text</td><td>@v.Author?.FullName</td></tr>
+    }
+    </tbody>
+</table>

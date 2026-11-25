@@ -1,0 +1,11 @@
+@page "/index_main.php"
+@model IndexMainModel
+@{ ViewData["Title"] = "Shafran"; }
+<h3>Shafran</h3>
+<table class="grid">
+    <tr><th>@U.T("Faol vazifalar")</th><td class="num">@Model.Active</td></tr>
+    <tr><th>@U.T("Muddati o'tgan")</th><td class="num red">@Model.Overdue</td></tr>
+    <tr><th>@U.T("Murojaatlar") (@U.T("Yangi"))</th><td class="num">@Model.NewZayavka</td></tr>
+    <tr><th>@U.T("Filial")</th><td class="num">@Model.Branches</td></tr>
+</table>
+<p><a href="/map.php">@U.T("Xarita") »</a></p>

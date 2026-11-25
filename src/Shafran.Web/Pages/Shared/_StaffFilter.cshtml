@@ -1,0 +1,18 @@
+@* Селекты фильтра {filtr_id, filtr_fil} как в оригинале (VSE / VSE_APT) *@
+@model (Shafran.Web.Pages.StaffFilter F, List<Staff> Staff, List<Branch> Branches)
+@{ var f = Model.F; }
+@if (U.Level <= 4)
+{
+    <select name="filtr_id">
+        <option value="@StaffFilter.All">@U.T("BARCHASI")</option>
+        @foreach (var s in Model.Staff) { <option value="@s.Id" selected="@(f.Id == s.Id)">@s.FullName</option> }
+    </select>
+}
+@if (U.IsManager)
+{
+    <select name="filtr_fil">
+        <option value="@StaffFilter.All">@U.T("BARCHASI")</option>
+        <option value="@StaffFilter.AllApt" selected="@f.AptOnly">@U.T("Barcha aptekalar")</option>
+        @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(f.Fil == b.Id)">@b.Name</option> }
+    </select>
+}

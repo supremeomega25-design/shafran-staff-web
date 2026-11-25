@@ -1,0 +1,23 @@
+@page "/subreport_new.php"
+@model SubReportNewModel
+@{ ViewData["Title"] = "Podotchet"; }
+<form method="post" class="form">
+<table class="form-table">
+    <tr><td>Sana</td><td><input type="date" name="date" value="@D(Clock.Today)" required /></td></tr>
+    <tr><td>Turi</td><td><select name="type"><option value="1">Berish</option><option value="2">Qaytarish</option></select></td></tr>
+    <tr><td>Организация</td><td><select name="organ_id" class="search" required><option value=""></option>
+        @foreach (var o in Model.Orgs) { <option value="@o.Id">@o.Name</option> }</select></td></tr>
+    <tr><td>Сумма</td><td><input type="number" name="summa" min="0" step="0.01" required /></td></tr>
+    <tr><td>Izoh</td><td><input type="text" name="comment" size="50" /></td></tr>
+</table>
+<input type="submit" value="Saqlash" />
+</form>
+<h4>Ohirgilari</h4>
+<table class="grid">
+    <tr><th>Sana</th><th>Turi</th><th>Организация</th><th>Сумма</th><th>Izoh</th><th>Muallif</th></tr>
+    @foreach (var i in Model.Last)
+    {
+        <tr><td>@D(i.Date)</td><td>@(i.Type == 1 ? "Berish" : "Qaytarish")</td><td>@i.Org?.Name</td><td class="num">@Sum(i.Amount)</td><td>@i.Comment</td><td>@i.Author?.FullName</td></tr>
+    }
+</table>
+@section Scripts { <script src="~/js/selsearch.js" asp-append-version="true"></script> }

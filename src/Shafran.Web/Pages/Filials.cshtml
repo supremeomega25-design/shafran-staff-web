@@ -1,0 +1,45 @@
+@page "/filials.php"
+@model FilialsModel
+@{
+    ViewData["Title"] = "Filiallar";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<form method="post" class="form">
+    Yangi filial nomini kiriting<br />
+    Nomi: <input type="text" name="name" size="30" required /> <input type="submit" value="Qo'shish" />
+</form>
+<table class="grid">
+    <thead><tr><th>ID</th><th>Nomi</th><th>LAT</th><th>LON</th><th>Telefon raqami</th><th>Toifa</th><th>Ish rejimi</th><th>Kod (FOM)</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var b in Model.Rows)
+    {
+        if (Model.Edit == b.Id)
+        {
+            var f = "f" + b.Id;
+            <tr id="@f" class="editing">
+                <td>@b.Id</td>
+                <td><input name="name" value="@b.Name" form="@f" size="22" /></td>
+                <td><input name="lat" value="@b.Lat?.ToString(inv)" size="9" form="@f" /></td>
+                <td><input name="lng" value="@b.Lng?.ToString(inv)" size="9" form="@f" /></td>
+                <td><input name="phone" value="@b.Phone" size="10" form="@f" /></td>
+                <td><select name="category" form="@f"><option value=""></option>@foreach (var c in new[] { "А+", "А", "Б", "В", "Г" }) { <option selected="@(b.Category == c)">@c</option> }</select></td>
+                <td><input name="mode" value="@b.WorkMode" size="13" placeholder="08:00 - 23:59" form="@f" /></td>
+                <td><input name="code" value="@b.Code" size="5" form="@f" title="ORG.I в выгрузках FOM" /></td>
+                <td>
+                    <label><input type="checkbox" name="isActive" value="true" checked="@b.IsActive" form="@f" />faol</label>
+                    <label><input type="checkbox" name="isOffice" value="true" checked="@b.IsOffice" form="@f" />ofis</label>
+                    <button form="@f">Saqlash</button> <a href="/filials.php">✕</a>
+                    <form method="post" asp-page-handler="save" asp-antiforgery="true" id="@f"><input type="hidden" name="id" value="@b.Id" /></form>
+                </td>
+            </tr>
+        }
+        else
+        {
+            <tr id="f@(b.Id)" class="@(b.IsActive ? "" : "fired")">
+                <td>@b.Id</td><td>@b.Name</td><td>@b.Lat?.ToString(inv)</td><td>@b.Lng?.ToString(inv)</td><td>@b.Phone</td><td>@b.Category</td><td>@b.WorkMode</td><td>@b.Code</td>
+                <td><a href="/filials.php?edit=@b.Id#f@(b.Id)"><img src="/img/edit.svg" width="15" alt="edit" /></a></td>
+            </tr>
+        }
+    }
+    </tbody>
+</table>

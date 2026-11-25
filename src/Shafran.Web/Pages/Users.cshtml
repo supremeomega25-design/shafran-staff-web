@@ -1,0 +1,28 @@
+@page "/users.php"
+@model UsersModel
+@{ ViewData["Title"] = "Foydalanuvchilar"; }
+@if (Model.Error != null) { <p class="error">@Model.Error</p> }
+<form method="post" class="form" autocomplete="off">
+    Login: <input type="text" name="login" size="12" required />
+    Ism: <input type="text" name="name" size="25" required />
+    Parol: <input type="text" name="pass" size="10" required autocomplete="new-password" />
+    <select name="place"><option value=""></option>@foreach (var b in Model.Branches) { <option value="@b.Id">@b.Name</option> }</select>
+    Daraja: <input type="number" name="level" min="@U.Level" max="6" value="6" style="width:45px" />
+    <input type="submit" value="Qo'shish" />
+    <a href="/users_import.php" style="margin-left:20px">Ko'chirish (eski saytdan)</a>
+</form>
+<table class="grid sortable users">
+    <thead><tr><th>ID</th><th>Login</th><th>Ism va familiya</th><th>Locatsiya</th><th>Lavozim</th><th>Status</th><th>Ish rejimi</th><th>Reyting</th><th>Maosh</th>
+        <th>Mobil telefon</th><th>Kirish darajasi</th><th>Faol.</th><th>Tug'ilgan kuni</th><th>Jinsi</th><th>Telegram ID</th><th>Nail ID</th><th>Extra</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var s in Model.Rows)
+    {
+        <tr id="u@(s.Id)" class="@(s.IsActive ? "" : "fired")">
+            <td>@s.Id</td><td>@s.Login</td><td>@s.FullName</td><td>@s.Branch?.Name</td><td>@s.Position</td><td>@s.Status</td><td>@s.WorkMode</td>
+            <td class="num">@Num(s.Rating)</td><td class="num">@(s.Salary == 0 ? "" : Sum(s.Salary))</td><td>@s.Phone</td><td>@((int)s.Access)</td>
+            <td>@(s.IsActive ? "актив." : "уволен")</td><td>@D(s.BirthDate)</td><td>@s.Gender</td><td>@(s.TelegramId ?? "0")</td><td>@(s.NailId ?? "0")</td><td>@s.Extra</td>
+            <td><a href="/staff_info.php?id=@s.Id" title="Tahrirlash"><img src="/img/edit.svg" width="15" alt="edit" /></a></td>
+        </tr>
+    }
+    </tbody>
+</table>

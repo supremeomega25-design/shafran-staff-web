@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+src/Shafran.Web/uploads/
+.nuget-local/
+appsettings.Production.json
+src/Shafran.Web/logs/
+src/Shafran.Web/migrate/
+_to_delete/
+*.dump
+*.zip
+.DS_Store
+users.json

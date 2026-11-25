@@ -1,0 +1,25 @@
+@page "/migrate.php"
+@model MigrateModel
+@{ ViewData["Title"] = "Ko'chirish"; }
+<h3>Eski saytdan ko'chirish</h3>
+<p>Fayl <b>shafran_migrate.json</b>: foydalanuvchilar va rollar, mijozlar va ularning ruxsatlari, vazifalar, murojaatlar, orderlar, podotchet, qoidabuzarliklar, davomat.
+Qayta yuklash xavfsiz — bor ID lar takrorlanmaydi. Parollar faylda yo'q: ularni <a href="/users_import.php">users_import.php</a> orqali yuklang.</p>
+@if (Model.Error != null) { <p class="error">@Model.Error</p> }
+<form method="post" enctype="multipart/form-data" class="form">
+    <input type="file" name="files" accept=".json" multiple /> <input type="submit" value="Yuklash va ko'chirish" /> <small>barcha qismlarni (1…5) birga tanlash mumkin</small>
+</form>
+@if (Model.Files.Count > 0)
+{
+    <h4>migrate/ papkasidagi fayllar</h4>
+    <form method="post" class="form"><input type="hidden" name="name" value="*" /><input type="submit" value="Hammasini ko'chirish (nom tartibida)" /></form>
+    @foreach (var f in Model.Files)
+    {
+        <form method="post" class="form"><input type="hidden" name="name" value="@f.Name" />@f.Name (@((f.Length / 1024).ToString("N0")) KB, @f.LastWriteTime.ToString("yyyy-MM-dd HH:mm")) <input type="submit" value="Ko'chirish" /></form>
+    }
+}
+@if (Model.Report != null)
+{
+    <h4>Natija: @string.Join(", ", Model.Done)</h4>
+    <table class="grid small">@foreach (var kv in Model.Report.Counts.OrderBy(x => x.Key)) { <tr><td>@kv.Key</td><td class="num">@kv.Value</td></tr> }</table>
+    @if (Model.Report.Warnings.Count > 0) { <h4>Ogohlantirishlar (@Model.Report.Warnings.Count)</h4><ul class="warn">@foreach (var w in Model.Report.Warnings) { <li>@w</li> }</ul> }
+}

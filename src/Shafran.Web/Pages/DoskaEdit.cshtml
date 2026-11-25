@@ -1,0 +1,22 @@
+@page "/doska_edit.php"
+@model DoskaEditModel
+@{ ViewData["Title"] = U.T("Tahrirlash"); var t = Model.Item; }
+<h3>@U.T("Tahrirlash") #@t.Id</h3>
+<form method="post" class="form">
+    <input type="hidden" name="id" value="@t.Id" />
+    <table class="form-table">
+        <tr><td>@U.T("Ijrochi")</td><td><select name="perfomer_id">@foreach (var s in Model.StaffList) { <option value="@s.Id" selected="@(s.Id == t.PerformerId)">@s.FullName</option> }</select></td></tr>
+        <tr><td>@U.T("Auditor")</td><td><select name="auditor_id">@foreach (var s in Model.StaffList) { <option value="@s.Id" selected="@(s.Id == t.AuditorId)">@s.FullName</option> }</select></td></tr>
+        <tr><td>@U.T("Muddat")</td><td><input type="date" name="deadline" value="@D(t.Deadline)" required /></td></tr>
+        <tr><td>@U.T("Matn")</td><td><textarea name="text" rows="6" cols="60" required>@t.Text</textarea></td></tr>
+        <tr><td>@U.T("Ustuvorlik")</td><td><select name="prioritet">
+            <option value="1" selected="@(t.Priority == 1)">@U.T("Yuqori")</option>
+            <option value="2" selected="@(t.Priority == 2)">@U.T("O'rta")</option>
+            <option value="3" selected="@(t.Priority == 3)">@U.T("Past")</option></select></td></tr>
+        <tr><td>@U.T("Kategoriya")</td><td><select name="cat">
+            <option value="1" selected="@(t.Category == TaskCategory.Ofis)">@U.T("Ofis")</option>
+            <option value="2" selected="@(t.Category == TaskCategory.Dorixona)">@U.T("Dorixona")</option></select></td></tr>
+        <tr><td>@U.T("Loyiha")</td><td><select name="project_id"><option value="">—</option>@foreach (var p in Model.ProjectList) { <option value="@p.Id" selected="@(p.Id == t.ProjectId)">@p.Name</option> }</select></td></tr>
+    </table>
+    <input type="submit" value="@U.T("Saqlash")" /> <a href="/index.php#t@(t.Id)">@U.T("Bekor qilish")</a>
+</form>

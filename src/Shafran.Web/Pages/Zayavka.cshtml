@@ -1,0 +1,33 @@
+@page "/zayavka.php"
+@model ZayavkaModel
+@{
+    ViewData["Title"] = U.T("Murojaatlar");
+    string St(int s) => s switch { 0 => "YANGI", 1 => "RAD ETILDI", 2 => "TASDIQLANDI", _ => "" };
+}
+<p>
+    <a class="btn" href="/zayavka_new.php">+ @U.T("Kiritish")</a>
+    @if (Model.All || Model.One) { <a href="/zayavka.php">@U.T("Yangilar")</a> } else { <a href="/zayavka.php?all=1">@U.T("Hammasi")</a> }
+</p>
+@if (Model.Rows.Count == 0) { <p class="empty">@U.T("Yozuvlar yo'q")</p> }
+<div class="board">
+@foreach (var z in Model.Rows)
+{
+    <table class="table_price st@(z.Status)" id="z@(z.Id)">
+        <tr><td colspan="2" class="ttext"><b>@z.Id</b> @z.Branch?.Name:: @z.Text</td></tr>
+        <tr><td colspan="2">@U.T("Muallif"): @z.Author?.FullName</td></tr>
+        <tr><td colspan="2">@U.T("Kiritildi"): @Dt(z.CreatedAt)</td></tr>
+        @if (z.Status != 0)
+        {
+            <tr><td colspan="2"><b>@St(z.Status)</b> @Dt(z.DecidedAt)
+                @if (z.TaskId != null) { <text> → </text><a href="/index.php#t@(z.TaskId)">@U.T("vazifa") @z.TaskId</a> }</td></tr>
+        }
+        else if (U.IsManager)
+        {
+            <tr class="actions"><td colspan="2">
+                <a class="btn ok" href="/zayavka_confirm.php?id=@z.Id">Tasdiqlash</a>
+                <form method="post" action="/zayavka.php?status=1&id=@z.Id" asp-antiforgery="true" class="inline" onsubmit="return confirm('Rad etilsinmi?')"><button class="no">Rad etish</button></form>
+            </td></tr>
+        }
+    </table>
+}
+</div>

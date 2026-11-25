@@ -1,0 +1,21 @@
+@page "/map.php"
+@model MapModel
+@{ ViewData["Title"] = U.T("Xarita"); }
+@section Head {
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+}
+<div id="map" style="width:100%;height:calc(100vh - 120px)"></div>
+@section Scripts {
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+<script>
+var markers = @Html.Raw(Model.Json);
+var map = L.map('map');
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '&copy; OpenStreetMap'}).addTo(map);
+var b = [];
+markers.forEach(function (m) {
+    L.marker([m.lat, m.lng]).addTo(map).bindPopup('<b>' + m.name.replace(/</g, '&lt;') + '</b>');
+    b.push([m.lat, m.lng]);
+});
+if (b.length) map.fitBounds(b, {padding: [40, 40]}); else map.setView([41.31, 69.28], 12);
+</script>
+}

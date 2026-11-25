@@ -1,0 +1,31 @@
+@page "/staff_apteka.php"
+@model StaffAptekaModel
+@{ ViewData["Title"] = U.T("Xodimlar"); }
+<h3>@U.T("Xodimlar") @if (U.IsAdmin) { <a class="btn" href="/users.php">+ @U.T("Qo'shish")</a> }</h3>
+@foreach (var g in Model.Groups)
+{
+    <h4>@g.Key</h4>
+    <table class="grid sortable">
+        <thead><tr><th>№</th><th>@U.T("Ism va familiya")</th><th>@U.T("Lavozim")</th><th>@U.T("Status")</th><th>@U.T("Ish rejimi")</th><th>@U.T("Reyting")</th>
+            @if (U.IsAdmin) { <th>@U.T("Maosh")</th> }
+            <th>@U.T("Mobil telefon")</th><th>@U.T("Tug'ilgan kuni")</th><th>@U.T("Jinsi")</th><th>@U.T("Kirish darajasi")</th><th></th></tr></thead>
+        <tbody>
+        @{ var i = 0; }
+        @foreach (var s in g)
+        {
+            i++;
+            <tr>
+                <td>@i</td>
+                <td>@if (U.IsAdmin) { <a href="/staff_info.php?id=@s.Id">@s.FullName</a> } else { @s.FullName }</td>
+                <td>@s.Position</td><td>@s.Status</td><td>@s.WorkMode</td><td class="num">@s.Rating.ToString("0.##")</td>
+                @if (U.IsAdmin) { <td class="num">@Money(s.Salary)</td> }
+                <td>@s.Phone</td><td>@D(s.BirthDate)</td><td>@s.Gender</td><td>@((int)s.Access) @s.Access</td>
+                <td class="nowrap">
+                    <a href="/viola.php?v_id=@s.Id" title="@U.T("Qoidabuzarliklar")">⚠ @Model.ViolCount.GetValueOrDefault(s.Id)</a>
+                    @if (U.IsManager) { <a href="/viola_new.php?violator_id=@s.Id">+</a> }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

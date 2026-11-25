@@ -1,0 +1,24 @@
+@page "/client_list.php"
+@model ClientListModel
+@{ ViewData["Title"] = U.T("Mijozlar"); var L = Model.Lists; int n = L.Count == 0 ? 0 : L.Values.Max(x => x.Count); }
+@if (U.IsManager)
+{
+    <form method="post" class="form">
+        Mijoz: <select name="admin_view_client" onchange="this.form.submit()"><option value="NOT"></option>
+            @foreach (var c in Model.Clients) { <option value="@c.Id" selected="@(c.Id == Model.Client?.Id)">@c.FullName</option> }</select>
+        <input type="submit" value="OK" />
+    </form>
+}
+@if (Model.Client != null)
+{
+    <h3>@Model.Client.FullName</h3>
+    <table class="grid">
+        <thead><tr><th>@U.T("Mahsulotlar bo'yicha")</th><th>@U.T("Ishlab chiqaruvchilar bo'yicha")</th><th>@U.T("Ta'minotchilar bo'yicha")</th></tr></thead>
+        <tbody>
+        @for (var i = 0; i < n; i++)
+        {
+            <tr>@foreach (var k in ClientCtx.Types) { <td>@(i < L[k].Count ? L[k][i] : "-")</td> }</tr>
+        }
+        </tbody>
+    </table>
+}

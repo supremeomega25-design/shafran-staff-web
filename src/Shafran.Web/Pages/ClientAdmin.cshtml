@@ -1,0 +1,55 @@
+@page "/client_admin.php"
+@model ClientAdminModel
+@{
+    ViewData["Title"] = U.T("Ruxsat");
+    string TN(string? t) => t switch { "good" => "Mahsulotlar", "producer" => "Ishlab chiqaruvchilar", "org" => "Ta'minotchilar", _ => "" };
+}
+<form method="post" class="form">
+    <select name="client" required>
+        <option value=""></option>
+        @foreach (var s in Model.Clients) { <option value="@s.Id" selected="@(s.Id == Model.Client?.Id)">@s.FullName@(s.Access == AccessLevel.Mijoz ? "" : " (xodim)")</option> }
+    </select>
+    <select name="type">
+        <option value=""></option>
+        <option value="good" selected="@(Model.Type == "good")">Mahsulotlar</option>
+        <option value="producer" selected="@(Model.Type == "producer")">Ishlab chiqaruvchilar</option>
+        <option value="org" selected="@(Model.Type == "org")">Ta'minotchilar</option>
+        <option value="off">Ruxsatni o'chirish</option>
+    </select>
+    <input type="submit" value="OK" />
+</form>
+@if (Model.Client != null)
+{
+    <h3>@Model.Client.FullName <small>(ID @Model.Client.Id, login @Model.Client.Login)</small></h3>
+    <p>
+        <a href="/client_admin.php?client=@Model.Client.Id&type=good">Mahsulotlar</a> ·
+        <a href="/client_admin.php?client=@Model.Client.Id&type=producer">Ishlab chiqaruvchilar</a> ·
+        <a href="/client_admin.php?client=@Model.Client.Id&type=org">Ta'minotchilar</a>
+    </p>
+    <form method="post" asp-page-handler="upload" asp-antiforgery="true" class="form">
+        <input type="hidden" name="client" value="@Model.Client.Id" />
+        <label><input type="checkbox" name="on" value="true" checked="@Model.CanUpload" onchange="this.form.submit()" /> XML yuklash huquqi (client.php)</label>
+    </form>
+}
+@if (Model.Type != null && Model.Client != null)
+{
+    <form method="get" class="form">
+        <input type="hidden" name="client" value="@Model.Client.Id" /><input type="hidden" name="type" value="@Model.Type" />
+        <input type="text" name="q" value="@Model.Q" placeholder="Qidirish (nomi yoki kod)" size="30" /> <input type="submit" value="Filtrlash" />
+    </form>
+    <form method="post" asp-page-handler="save" asp-antiforgery="true">
+        <input type="hidden" name="client" value="@Model.Client.Id" /><input type="hidden" name="type" value="@Model.Type" /><input type="hidden" name="q" value="@Model.Q" />
+        <h4>@TN(Model.Type): @Model.Items.Count(x => x.On) ta belgilangan</h4>
+        <p><input type="submit" value="Saqlash" /></p>
+        <table class="grid small">
+            <thead><tr><th></th><th>Kod</th><th>Nomi</th></tr></thead>
+            <tbody>
+            @foreach (var i in Model.Items)
+            {
+                <tr><td><input type="hidden" name="shown" value="@i.Code" /><input type="checkbox" name="codes" value="@i.Code" checked="@i.On" /></td><td>@i.Code</td><td>@i.Name</td></tr>
+            }
+            </tbody>
+        </table>
+        <input type="submit" value="Saqlash" />
+    </form>
+}

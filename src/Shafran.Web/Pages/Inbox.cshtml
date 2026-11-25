@@ -1,0 +1,31 @@
+@page "/inbox.php"
+@model InboxModel
+@{ ViewData["Title"] = "Inbox"; }
+<h3>Kiruvchi so'rovlar (Inbox) <small>— аптечная программа → наш сайт</small></h3>
+<p class="hint">
+    Сюда сохраняется каждый запрос, который приходит без входа: <code>client.php</code>, любой неизвестный адрес, POST на страницы не из браузера.
+    Тело запроса можно скачать — по нему видно точный формат. «Qayta ishlash» — разобрать и загрузить ещё раз (например, после правки полей в <code>appsettings.json → Import</code>).
+</p>
+@if (Model.Message != null) { <p class="ok">@Model.Message</p> }
+<table class="grid small">
+    <thead><tr><th>#</th><th>@U.T("Vaqt")</th><th>IP</th><th>Method / Path</th><th>Content-Type</th><th>Hajm</th><th>Natija</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr class="@(r.Processed ? "" : "red")">
+            <td>@r.Id</td>
+            <td class="nowrap">@Dt(r.ReceivedAt)</td>
+            <td>@r.RemoteIp</td>
+            <td><b>@r.Method</b> @(r.Path + r.Query)</td>
+            <td>@r.ContentType</td>
+            <td class="num">@Num(r.BodySize / 1024m) KB</td>
+            <td>@r.Result</td>
+            <td class="nowrap">
+                <a href="/inbox.php?handler=body&id=@r.Id">⬇ tana</a>
+                <details><summary>headers</summary><pre>@r.Headers</pre></details>
+                <form method="post" asp-page-handler="reprocess" style="display:inline"><input type="hidden" name="id" value="@r.Id" /><button>Qayta ishlash</button></form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

@@ -1,0 +1,30 @@
+@page "/timesheet.php"
+@model TimesheetModel
+@{ ViewData["Title"] = U.T("Timesheet"); }
+<h3>@U.T("Timesheet") @Model.Month.ToString("MM.yyyy")</h3>
+<form method="get" class="form">
+    <input type="month" name="month" value="@Model.Month.ToString("yyyy-MM")" />
+    <select name="fil"><option value="">@U.T("BARCHASI")</option>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.Fil)">@b.Name</option> }</select>
+    <input type="submit" value="@U.T("Filtr")" />
+</form>
+<div class="scroll-x">
+<table class="grid small">
+    <thead><tr><th>@U.T("Xodim")</th>@foreach (var d in Model.Days) { <th class="@(d.DayOfWeek == DayOfWeek.Sunday ? "sun" : "")">@d.Day</th> }<th>Kun</th><th>Soat</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr>
+            <td class="nowrap">@r.Name</td>
+            @foreach (var d in Model.Days)
+            {
+                var has = r.Hours.TryGetValue(d, out var h);
+                var isOpen = r.Open.Contains(d);
+                <td class="num @(has || isOpen ? "work" : "")" title="@(r.Span.TryGetValue(d, out var sp) ? sp : "")">@(has ? h.ToString("0.#") : "")@(isOpen ? "?" : "")</td>
+            }
+            <td class="num">@r.DaysWorked</td>
+            <td class="num"><b>@r.Total.ToString("0.#")</b></td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>

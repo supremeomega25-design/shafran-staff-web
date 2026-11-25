@@ -1,0 +1,10 @@
+@page "/line_edit.php"
+@model LineEditModel
+@{ ViewData["Title"] = U.T("E'lon"); }
+<h3>@U.T("E'lon")</h3>
+@if (Model.Saved) { <p class="ok">OK</p> }
+<form method="post" class="form">
+    <textarea name="text" rows="4" cols="80">@Model.Text</textarea><br />
+    <input type="submit" value="@U.T("Saqlash")" />
+    <small>@Dt(Model.Updated)</small>
+</form>

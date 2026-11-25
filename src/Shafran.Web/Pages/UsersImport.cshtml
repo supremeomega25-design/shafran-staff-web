@@ -1,0 +1,24 @@
+@page "/users_import.php"
+@model UsersImportModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@{
+    ViewData["Title"] = "Foydalanuvchilarni ko'chirish";
+    var script = System.IO.File.ReadAllText(System.IO.Path.Combine(Env.WebRootPath, "js", "export-users.js"));
+}
+<h3>Foydalanuvchilarni eski saytdan ko'chirish (ID, parollar bilan)</h3>
+<ol>
+    <li>Eski saytda <b>users.php</b> sahifasini oching (o'z loginingiz bilan).</li>
+    <li>F12 → <b>Console</b>, quyidagi kodni joylab Enter bosing. Sahifada hech narsa o'zgarmaydi — faqat <b>users.json</b> fayli yuklab olinadi.</li>
+    <li>Faylni shu yerga yuklang. Parollar bu yerda shifrlanadi (hash), ochiq holda saqlanmaydi. Keyin users.json faylini o'chiring.</li>
+</ol>
+<p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('scr').textContent);this.textContent='Nusxalandi ✓'">Kodni nusxalash</button></p>
+<pre id="scr" class="code">@script</pre>
+
+<form method="post" enctype="multipart/form-data" class="form">
+    <input type="file" name="file" accept=".json,application/json" required />
+    <label><input type="checkbox" name="keepPasswords" value="true" checked /> mavjudlarning parolini ham yangilash</label>
+    <input type="submit" value="Yuklash" />
+</form>
+@if (Model.Result != null) { <p class="msg-ok"><b>@Model.Result</b></p> }
+@if (Model.Warnings.Count > 0) { <ul class="warn">@foreach (var w in Model.Warnings) { <li>@w</li> }</ul> }
+<p><a href="/users.php">← Foydalanuvchilar</a></p>

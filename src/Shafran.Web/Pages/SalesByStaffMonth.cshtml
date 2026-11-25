@@ -1,0 +1,17 @@
+@page "/sales_by_staff_month.php"
+@model SalesByStaffMonthModel
+@{ ViewData["Title"] = U.T("Xodimlar bo'yicha (oy boshidan)"); int i = 0; }
+<h3>@U.T("Xodimlar bo'yicha (oy boshidan)") <small>@D(Model.From) — @D(Model.To)</small></h3>
+<table class="grid">
+    <thead><tr><th></th>
+        <th><a href="?sort_mode=name">@U.T("Xodim")</a></th>
+        <th><a href="?sort_mode=sale">@U.T("Savdo")</a></th>
+        <th><a href="?sort_mode=profit">@U.T("Foyda")</a></th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        i++;
+        <tr><td>@i</td><td>@r.Name</td><td class="num">@Money(r.Sale)</td><td class="num">@Money(r.Profit)</td><td></td></tr>
+    }
+    </tbody>
+</table>

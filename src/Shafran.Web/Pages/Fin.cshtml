@@ -1,0 +1,92 @@
+@page "/fin.php"
+@model FinModel
+@{
+    ViewData["Title"] = U.T("Orderlar ruyxati");
+    string S(string col) => $"/fin.php?sort={col}&filtr_date1={D(Model.D1)}&filtr_date2={D(Model.D2)}";
+    var back = $"/fin.php?sort={Model.Sort}&filtr_date1={D(Model.D1)}&filtr_date2={D(Model.D2)}";
+    var cols = new[] { ("id", "ID"), ("document", "Документ"), ("date", "Дата"), ("from_schet", "Откуда-счет"), ("from_org", "Откуда-организация"),
+        ("to_schet", "Куда-счет"), ("to_org", "Куда-организация"), ("valyuta", "Валюта"), ("summa", "Сумма"), ("", "Комментарии"),
+        ("statya", "Статья"), ("author", "Автор"), ("status", "Статус") };
+}
+<form method="post" class="form">
+    <input type="date" name="filtr_date1" value="@D(Model.D1)" />
+    <input type="date" name="filtr_date2" value="@D(Model.D2)" />
+    <input type="submit" value="@U.T("Filtrlash")" />
+    <a href="/download_csv.php?filtr_date1=@D(Model.D1)&filtr_date2=@D(Model.D2)">CSV</a>
+    <a href="/download_xml.php?filtr_date1=@D(Model.D1)&filtr_date2=@D(Model.D2)">XML</a>
+    @if (FinRefs.CanCreate(U)) { <a class="btn" href="/fin_new.php">+ @U.T("Yangi order")</a> }
+</form>
+
+<table class="grid">
+    <thead><tr>
+        @foreach (var (k, t) in cols)
+        {
+            <th>@if (k == "") { @t } else { <a href="@S(k)">@t</a> }</th>
+        }
+        <th></th>
+    </tr></thead>
+    <tbody>
+    @foreach (var o in Model.Rows)
+    {
+        <tr class="@(o.AuditedAt == null ? "unaudited" : "")">
+            <td><img src="/img/pr_@(o.Priority).svg" width="10" title="Ustuvorlik" alt="" /> @o.Id</td>
+            <td>@FinRefs.Short(o.DocType?.Name)</td>
+            <td>@D(o.Date)</td>
+            <td>@FinRefs.Short(o.FromAccount?.Name)</td><td>@o.FromOrg?.Name</td>
+            <td>@FinRefs.Short(o.ToAccount?.Name)</td><td>@o.ToOrg?.Name</td>
+            <td>@o.Currency?.Name</td>
+            <td class="num">@Sum(o.Amount)</td>
+            <td>@o.Comment</td>
+            <td>@FinRefs.Short(o.Article?.Name)</td>
+            <td>@o.Author?.FullName</td>
+            <td>
+                @if (o.AuditedAt != null) { <span title="@Dt(o.AuditedAt)">Auditor: @o.Auditor?.FullName</span> }
+                else if (FinRefs.CanAudit(U))
+                {
+                    <form method="post" asp-page-handler="audit" asp-antiforgery="true" class="inline">
+                        <input type="hidden" name="id" value="@o.Id" /><input type="hidden" name="back" value="@back" />
+                        <button>Tasdiqlayman</button>
+                    </form>
+                }
+                @if (o.CashedAt != null) { <br /><small title="@Dt(o.CashedAt)">Kassir: @o.Cashier?.FullName</small> }
+            </td>
+            <td>
+                @if (o.AuditedAt == null && (U.IsAdmin || o.AuthorId == U.Me!.Id))
+                {
+                    <form method="post" asp-page-handler="delete" asp-antiforgery="true" class="inline" onsubmit="return confirm('O\'chirilsinmi?')">
+                        <input type="hidden" name="id" value="@o.Id" /><input type="hidden" name="back" value="@back" />
+                        <button class="link" title="O'chirish">✕</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+    <tfoot>
+    @foreach (var g in Model.Rows.GroupBy(x => x.Currency?.Name ?? ""))
+    {
+        <tr><td colspan="8" class="num"><b>@g.Key</b></td><td class="num"><b>@Sum(g.Sum(x => x.Amount))</b></td><td colspan="5"></td></tr>
+    }
+    </tfoot>
+</table>
+
+@if (Model.Safe.Count > 0 || Model.Places.Count > 0)
+{
+    <h4>@U.T("Kassa") — 2001.СЕЙФ (@D(Model.D2) @U.T("holatiga"))</h4>
+    <table class="grid small">
+        <tr><th>Валюта</th><th>Приход</th><th>Расход</th><th>Остаток</th></tr>
+        @foreach (var s in Model.Safe)
+        {
+            <tr><td>@s.Currency</td><td class="num">@Sum(s.In)</td><td class="num">@Sum(s.Out)</td><td class="num"><b>@Sum(s.Rest)</b></td></tr>
+        }
+        @if (Model.Places.Count > 0)
+        {
+            <tr><th colspan="4">Прочие <a href="/fin_cash_updater.php">✎</a></th></tr>
+            @foreach (var p in Model.Places)
+            {
+                <tr><td colspan="3">@p.Name <small>@Dt(p.UpdatedAt)</small></td><td class="num">@Sum(p.Amount)</td></tr>
+            }
+            <tr><td colspan="3"><b>Итого прочие</b></td><td class="num"><b>@Sum(Model.Places.Sum(x => x.Amount))</b></td></tr>
+        }
+    </table>
+}

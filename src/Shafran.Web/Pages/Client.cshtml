@@ -1,0 +1,37 @@
+@page "/client.php"
+@model ClientModel
+@{ ViewData["Title"] = U.T("Yuklash"); }
+<h3>@U.T("Yuklash")</h3>
+@if (Model.Message != null) { <p class="@(Model.Ok ? "ok" : "err")">@Model.Message</p> }
+<table class="form-table upload-table">
+@foreach (var (field, file) in ClientModel.Files)
+{
+    <tr><td>
+        <form method="post" enctype="multipart/form-data" onsubmit="return validateFileUpload('@file', '@field');">
+            <b>@file</b>
+            <input type="file" name="@field" id="@field" accept=".xml,.XML" />
+            <input type="submit" name="submit" value="@U.T("Yuklash")" />
+        </form>
+    </td></tr>
+}
+    <tr><td>
+        <form method="post" enctype="multipart/form-data">
+            <b>EXCEL (долг)</b>
+            <input type="file" name="fileToUpload_dolg" accept=".xlsx" />
+            <input type="submit" name="submit" value="@U.T("Yuklash")" />
+        </form>
+    </td></tr>
+</table>
+@section Scripts {
+<script>
+function validateFileUpload(allowedFileName, id) {
+    var fileInput = document.getElementById(id);
+    var fileName = fileInput.value.split(/[\\/]/).pop();
+    if (fileName.toLowerCase() !== allowedFileName.toLowerCase()) {
+        alert('Please select a file named ' + allowedFileName + ' to upload.');
+        return false;
+    }
+    return true;
+}
+</script>
+}

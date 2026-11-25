@@ -1,0 +1,22 @@
+@page "/logs.php"
+@model LogsModel
+@{ ViewData["Title"] = "Logs"; }
+<h3>Loglar <small>@Model.FilePath</small></h3>
+<form method="get" class="form">
+    <select name="day">@foreach (var d in Model.Days) { <option value="@d" selected="@(d == Model.Day)">@d</option> }</select>
+    <select name="level">
+        <option value="" selected="@(Model.Level == "")">Hammasi</option>
+        <option value="WRN" selected="@(Model.Level == "WRN")">Faqat xato va ogohlantirish</option>
+        <option value="ERR" selected="@(Model.Level == "ERR")">Faqat xato</option>
+    </select>
+    <input name="q" value="@Model.Q" placeholder="qidirish (client.php, Import, ip…)" size="30" />
+    <select name="n"><option>300</option><option selected="@(Model.N == 1000)">1000</option><option selected="@(Model.N == 5000)">5000</option></select>
+    <label><input type="checkbox" name="auto" value="1" checked="@Model.Auto" /> har 5 s yangilash</label>
+    <input type="submit" value="@U.T("Filtr")" />
+    <a href="/logs.php?handler=download&day=@Model.Day">⬇ fayl</a>
+</form>
+<pre class="logs">@foreach (var l in Model.Lines) {<span class="@(l.Contains(" ERR ") || l.Contains(" CRT ") ? "red" : l.Contains(" WRN ") ? "warn" : l.StartsWith("   at ") ? "stack" : "")">@l
+</span>}</pre>
+@section Scripts {
+@if (Model.Auto) { <script>setTimeout(function(){ location.reload(); }, 5000); window.scrollTo(0, document.body.scrollHeight);</script> }
+}

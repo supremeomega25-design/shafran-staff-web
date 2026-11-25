@@ -1,0 +1,43 @@
+@page "/fin_zayavka.php"
+@model FinZayavkaModel
+@{
+    ViewData["Title"] = U.T("Murojaatlar ruyxati");
+    string St(int s) => s switch { 0 => "YANGI", 1 => "TASDIQLANDI", 2 => "RAD ETILDI", _ => "" };
+}
+<p>
+    @if (Model.All) { <a href="/fin_zayavka.php">@U.T("Faqat ochiqlari")</a> } else { <a href="/fin_zayavka.php?all=1">@U.T("Hammasi")</a> }
+    · <a href="/fin_zayavka_new.php">+ @U.T("Yangi murojaat")</a>
+</p>
+<div class="cards">
+@foreach (var g in Model.Rows.GroupBy(x => x.Deadline))
+{
+    <table class="table_price">
+        <tr><th colspan="4" class="cardhead">@D(g.Key), @FinZayavkaModel.Weekday(g.Key). Сумма: @Money0(g.Sum(x => x.Amount))</th></tr>
+        <tr><th>Заявка</th><th>@U.T("Miqdori")</th><th>@U.T("Muallif")</th><th>Статус</th></tr>
+        @foreach (var r in g)
+        {
+            <tr class="st@(r.Status)">
+                <td>@r.Text (id: @r.Id)</td>
+                <td class="num">@Money0(r.Amount)</td>
+                <td>@r.Author?.FullName <br /><small>@D(r.CreatedAt)</small></td>
+                <td>
+                    @St(r.Status)
+                    @if (r.Status == 0 && U.IsManager)
+                    {
+                        <form method="post" class="inline"><input type="hidden" name="id" value="@r.Id" /><input type="hidden" name="status" value="1" /><button>Tasdiqlash</button></form>
+                        <form method="post" class="inline" onsubmit="return confirm('Rad etilsinmi?')"><input type="hidden" name="id" value="@r.Id" /><input type="hidden" name="status" value="2" /><button>Rad etish</button></form>
+                    }
+                    else if (r.Status == 1 && r.OrderId != null)
+                    {
+                        <br /><a href="/fin.php?sort=id&filtr_date1=@D(r.Deadline.AddYears(-1))&filtr_date2=@D(Clock.Today)">ордер № @r.OrderId</a>
+                    }
+                    else if (r.Status == 1 && FinRefs.CanCreate(U))
+                    {
+                        <br /><a href="/fin_new.php?id_zav=@r.Id&summa_zay=@r.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)&mode=1">Order tuzish</a>
+                    }
+                </td>
+            </tr>
+        }
+    </table>
+}
+</div>

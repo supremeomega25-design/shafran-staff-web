@@ -1,0 +1,14 @@
+@page "/login.php"
+@model LoginModel
+@{ ViewData["Title"] = "Login"; }
+<div class="login-box">
+    <img src="/img/logo.svg" alt="" class="login-logo" />
+    <form method="post">
+        <input name="login" placeholder="@U.T("Login")" value="@Model.LoginName" autofocus required />
+        <input name="password" type="password" placeholder="@U.T("Parol")" required />
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <button type="submit">@U.T("Kirish")</button>
+        @if (Model.Error) { <div class="err">@U.T("Login yoki parol noto'g'ri")</div> }
+    </form>
+    <div class="langs"><a href="?lang=1">Рус</a> <a href="?lang=2">Ўзб</a> <a href="?lang=3">O'zb</a></div>
+</div>

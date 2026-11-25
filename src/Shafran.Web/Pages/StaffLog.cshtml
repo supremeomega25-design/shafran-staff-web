@@ -1,0 +1,60 @@
+@page "/staff_log.php"
+@model StaffLogModel
+@{ ViewData["Title"] = U.T("Davomat jurnali"); var last = Model.Last; }
+<div class="checkin-box">
+    <div>@U.T("Bugun"): @if (last == null) { <b>@U.T("belgi yo'q")</b> } else { <b>@(last.Action == 1 ? U.T("Keldi") : U.T("Ketdi"))</b> <span>@last.Time.ToString("HH:mm") — @last.Branch?.Name</span> }</div>
+    <form method="post" asp-page-handler="mark" asp-antiforgery="true" id="checkin">
+        <input type="hidden" name="lat" /><input type="hidden" name="lng" /><input type="hidden" name="acc" />
+        <button type="button" data-a="1" class="ok">@U.T("Keldim")</button>
+        <button type="button" data-a="2" class="no">@U.T("Ketdim")</button>
+        <input type="hidden" name="action" />
+    </form>
+    <div id="geo" class="small">@U.T("Joylashuv tekshiriladi, filialdan") @Model.Radius.ToString("0") m @U.T("ichida bo'lish kerak").</div>
+    @if (Model.Msg != null) { <div class="@(Model.MsgOk ? "msg-ok" : "error")">@Model.Msg</div> }
+</div>
+
+@if (U.Level <= 4)
+{
+    <form method="post" class="form">
+        <partial name="_StaffFilter" model="(Model.F, Model.StaffList, Model.Branches)" />
+        <input type="date" name="filtr_date1" value="@D(Model.F.D1)" />
+        <input type="date" name="filtr_date2" value="@D(Model.F.D2)" />
+        <input type="submit" value="@U.T("Filtrlash")" />
+    </form>
+}
+<table class="grid sortable">
+    <thead><tr><th>@U.T("Xodim")</th><th>@U.T("Harakat")</th><th>@U.T("Joylashuv")</th><th>m</th><th>@U.T("Vaqt")</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Rows)
+    {
+        <tr class="@(l.Action == 1 ? "in" : "out")">
+            <td>@l.Staff?.FullName</td>
+            <td>@(l.Action == 1 ? U.T("Keldi") : U.T("Ketdi"))</td>
+            <td>@l.Branch?.Name @if (l.Lat != null) { <a href="https://maps.google.com/?q=@(l.Lat?.ToString(System.Globalization.CultureInfo.InvariantCulture)),@(l.Lng?.ToString(System.Globalization.CultureInfo.InvariantCulture))" target="_blank" rel="noopener">📍</a> }</td>
+            <td class="num">@l.Distance?.ToString("0")</td>
+            <td>@Dt(l.Time)</td>
+        </tr>
+    }
+    </tbody>
+</table>
+@section Scripts {
+<script>
+(function () {
+    var f = document.getElementById('checkin'), info = document.getElementById('geo');
+    f.querySelectorAll('button[data-a]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (!navigator.geolocation) { info.textContent = 'Brauzer geolokatsiyani qo\'llamaydi'; return; }
+            f.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+            info.textContent = 'Joylashuv aniqlanmoqda...';
+            navigator.geolocation.getCurrentPosition(function (p) {
+                f.lat.value = p.coords.latitude; f.lng.value = p.coords.longitude; f.acc.value = Math.round(p.coords.accuracy);
+                f.querySelector('[name=action]').value = b.dataset.a; f.submit();
+            }, function (e) {
+                f.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
+                info.textContent = 'Joylashuv olinmadi: ' + e.message + '. Brauzer sozlamalarida ruxsat bering (HTTPS kerak).';
+            }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+        });
+    });
+})();
+</script>
+}

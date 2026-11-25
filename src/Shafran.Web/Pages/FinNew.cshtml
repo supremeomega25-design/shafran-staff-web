@@ -1,0 +1,61 @@
+@page "/fin_new.php"
+@model FinNewModel
+@{
+    ViewData["Title"] = U.T("Yangi order");
+    var f = Model.F;
+}
+<h3>@U.T("Yangi order")</h3>
+@if (Model.Zay != null)
+{
+    <p class="note">Заявка №@Model.Zay.Id — @Model.Zay.Text (@Model.Zay.Author?.FullName, @Sum(Model.Zay.Amount))</p>
+}
+@if (Model.Error != null) { <p class="error">@Model.Error</p> }
+<form method="post" class="form">
+    <input type="hidden" name="id_zav" value="@f.id_zav" />
+    <table class="form-table">
+        <tr><td>Document</td><td>
+            <select name="document_id" required>
+                <option value=""></option>
+                @foreach (var d in Model.Docs) { <option value="@d.Id" selected="@(f.document_id == d.Id)">@d.Name</option> }
+            </select></td></tr>
+        <tr><td>Sana</td><td><input type="date" name="date" value="@D(f.date ?? Clock.Today)" required /></td></tr>
+        <tr><td>Откуда-счет</td><td>
+            <select name="from_schet_id">
+                <option value=""></option>
+                @foreach (var a in Model.Accounts) { <option value="@a.Id" selected="@(f.from_schet_id == a.Id)">@a.Name</option> }
+            </select></td></tr>
+        <tr><td>Откуда-организация</td><td>
+            <select name="from_organ_id" class="search">
+                <option value=""></option>
+                @foreach (var o in Model.Orgs) { <option value="@o.Id" selected="@(f.from_organ_id == o.Id)">@o.Name</option> }
+            </select></td></tr>
+        <tr><td>Куда-счет</td><td>
+            <select name="to_schet_id">
+                <option value=""></option>
+                @foreach (var a in Model.Accounts) { <option value="@a.Id" selected="@(f.to_schet_id == a.Id)">@a.Name</option> }
+            </select></td></tr>
+        <tr><td>Куда-организация</td><td>
+            <select name="to_organ_id" class="search">
+                <option value=""></option>
+                @foreach (var o in Model.Orgs) { <option value="@o.Id" selected="@(f.to_organ_id == o.Id)">@o.Name</option> }
+            </select></td></tr>
+        <tr><td>Валюта</td><td>
+            <select name="valyuta_id" required>
+                <option value=""></option>
+                @foreach (var c in Model.Currencies) { <option value="@c.Id" selected="@(f.valyuta_id == c.Id)">@c.Id.@c.Name</option> }
+            </select></td></tr>
+        <tr><td>Сумма</td><td><input type="number" name="summa" step="0.01" min="0" value="@(f.summa == 0 ? "" : f.summa.ToString(System.Globalization.CultureInfo.InvariantCulture))" required /></td></tr>
+        <tr><td>Комментарии</td><td><input type="text" name="comment" size="60" value="@f.comment" /></td></tr>
+        <tr><td>Статья</td><td>
+            <select name="statya_id">
+                <option value=""></option>
+                @foreach (var a in Model.Articles) { <option value="@a.Id" selected="@(f.statya_id == a.Id)">@a.Name</option> }
+            </select></td></tr>
+        <tr><td>Ustuvorlik</td><td>
+            <select name="prioritet">
+                @for (var p = 1; p <= 3; p++) { <option value="@p" selected="@(f.prioritet == p)">@p</option> }
+            </select></td></tr>
+    </table>
+    <input type="submit" value="Junatish" />
+</form>
+@section Scripts { <script src="~/js/selsearch.js" asp-append-version="true"></script> }

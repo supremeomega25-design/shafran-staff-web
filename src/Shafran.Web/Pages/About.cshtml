@@ -1,0 +1,13 @@
+@page "/about.php"
+@model AboutModel
+@{ ViewData["Title"] = "Loyiha haqida"; }
+<h3>Loyiha haqida</h3>
+<table class="grid small">
+    <tr><th>Versiya</th><td>@Model.Version</td></tr>
+    <tr><th>Sxema</th><td>v@(Seed.SchemaVersion)</td></tr>
+    <tr><th>Server vaqti (Toshkent)</th><td>@Dt(Clock.Now)</td></tr>
+    <tr><th>Foydalanuvchilar</th><td>@Model.Users</td></tr>
+    <tr><th>Filiallar</th><td>@Model.Branches</td></tr>
+    <tr><th>Oxirgi yuklash</th><td>@Model.LastImport</td></tr>
+</table>
+<p>Dorixonalar tarmog'i uchun boshqaruv paneli: vazifalar (Doska), murojaatlar, moliya (orderlar), mijozlar (FOM ma'lumotlari), savdo hisobotlari, davomat.</p>

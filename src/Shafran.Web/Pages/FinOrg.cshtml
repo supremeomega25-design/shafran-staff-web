@@ -1,0 +1,26 @@
+@page "/fin_org.php"
+@model FinOrgModel
+@{ ViewData["Title"] = U.T("Tashkilotlar"); }
+@if (Model.Error != null) { <p class="error">@Model.Error</p> }
+<form method="post" class="form">
+    ID: <input type="number" name="id" style="width:110px" placeholder="auto" />
+    Nomi: <input type="text" name="name" size="40" required />
+    <input type="submit" value="Saqlash" />
+</form>
+<form method="get" class="form">
+    <input type="text" name="q" value="@Model.Q" placeholder="Qidirish..." /> <input type="submit" value="Filtrlash" />
+</form>
+<table class="grid">
+    <thead><tr><th>ID</th><th>Nomi</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var o in Model.Rows)
+    {
+        <tr><td>@o.Id</td><td>@o.Name</td>
+            <td>@if (U.IsAdmin)
+                {
+                    <form method="post" asp-page-handler="delete" asp-antiforgery="true" class="inline" onsubmit="return confirm('O\'chirilsinmi?')">
+                        <input type="hidden" name="id" value="@o.Id" /><button class="link">✕</button></form>
+                }</td></tr>
+    }
+    </tbody>
+</table>

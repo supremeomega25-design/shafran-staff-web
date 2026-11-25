@@ -1,0 +1,37 @@
+/* Шапка и меню — как на оригинале: баннер «Shafran | DORIXONA», синий блок с именем и языками, меню uppercase Montserrat */
+body { margin: 0; font-family: 'Open Sans', Arial, sans-serif; font-size: 13px; color: #222; background: #fff; }
+a { color: #337AB7; text-decoration: none; }
+a:hover { text-decoration: underline; color: red; }
+
+.header { display: flex; align-items: stretch; justify-content: space-between; flex-wrap: wrap; background: #fff; }
+.header .banner-logo { display: flex; align-items: center; gap: 10px; padding: 6px 14px; text-decoration: none; }
+.header .banner-logo:hover { text-decoration: none; }
+.header .banner-logo img { height: 44px; display: block; }
+.header .brand { font-family: 'Montserrat', Arial, sans-serif; font-size: 26px; color: #1876c6; letter-spacing: .5px; }
+.header .brand b { font-weight: 700; } .header .brand span { font-weight: 300; color: #555; }
+.header .userbox { background: #1876c6; color: #fff; display: flex; align-items: center; gap: 14px; padding: 8px 16px; min-width: 260px; }
+.header .userbox .me { font-weight: 600; font-size: 14px; }
+.header .userbox .me small { opacity: .8; font-weight: 400; }
+.header .userbox a { color: #fff; }
+.header .userbox .logout img { height: 20px; display: block; filter: brightness(0) invert(1); }
+.langs { margin-left: auto; }
+.langs a { margin: 0 4px; opacity: .8; } .langs a.on { font-weight: 700; opacity: 1; text-decoration: underline; }
+
+#menu { list-style: none; margin: 0; padding: 0 6px; background: #fff; display: flex; flex-wrap: wrap; position: relative; z-index: 50;
+        border-top: 1px solid #e5e5e5; border-bottom: 3px solid #1876c6; }
+#menu > li { position: relative; }
+#menu > li > a { display: block; padding: 11px 16px; color: #333; font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; font-size: 12px;
+                 text-transform: uppercase; letter-spacing: .6px; }
+#menu > li > a:hover, #menu > li:hover > a { background: #337AB7; color: #fff; text-decoration: none; }
+#menu ul { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; top: 100%; min-width: 260px; background: #337AB7; display: none;
+           box-shadow: 0 6px 14px rgba(0,0,0,.18); }
+#menu li:hover > ul, #menu li:focus-within > ul { display: block; }
+#menu ul a { display: block; padding: 8px 14px; color: #fff; font-family: 'Montserrat', Arial, sans-serif; font-size: 12px; border-top: 1px solid rgba(255,255,255,.15); }
+#menu ul a:hover { background: #286090; color: #fff; text-decoration: none; }
+
+@media (max-width: 760px) {
+    .header .brand { font-size: 20px; }
+    .header .userbox { width: 100%; }
+    #menu { flex-direction: column; }
+    #menu ul { position: static; box-shadow: none; }
+}

@@ -1,0 +1,36 @@
+@page "/staff_info.php"
+@model StaffInfoModel
+@{
+    ViewData["Title"] = "Foydalanuvchi";
+    var s = Model.Item; var isNew = s.Id < 0;
+    string Inv(decimal v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+<h3>@(isNew ? "Yangi foydalanuvchi" : "Foydalanuvchi #" + s.Id)</h3>
+@if (Model.Error != null) { <p class="error">@Model.Error</p> }
+<form method="post" class="form">
+    <input type="hidden" name="Id" value="@s.Id" />
+    <input type="hidden" name="IsNew" value="@(isNew ? "true" : "false")" />
+    <table class="form-table">
+        <tr><td>Login</td><td><input name="Login" value="@s.Login" required autocomplete="off" /></td></tr>
+        <tr><td>Ism va familiya</td><td><input name="FullName" value="@s.FullName" required size="40" /></td></tr>
+        <tr><td>Parol</td><td><input name="Password" type="password" autocomplete="new-password" placeholder="@(isNew ? "" : "o'zgartirmaslik uchun bo'sh qoldiring")" required="@isNew" /></td></tr>
+        <tr><td>Locatsiya</td><td><select name="BranchId"><option value=""></option>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == s.BranchId)">@b.Name</option> }</select></td></tr>
+        <tr><td>Lavozim</td><td><input name="Position" value="@s.Position" size="40" /></td></tr>
+        <tr><td>Status</td><td><select name="Status"><option value=""></option><option selected="@(s.Status == "Rasmiy")">Rasmiy</option><option selected="@(s.Status == "Norasmiy")">Norasmiy</option></select></td></tr>
+        <tr><td>Ish rejimi</td><td><input name="WorkMode" value="@(s.WorkStart == null ? "" : s.WorkMode)" placeholder="09:00 - 18:00" /></td></tr>
+        <tr><td>Reyting</td><td><input name="Rating" type="number" step="0.01" value="@Inv(s.Rating)" /></td></tr>
+        <tr><td>Maosh</td><td><input name="Salary" type="number" step="0.01" value="@Inv(s.Salary)" /></td></tr>
+        <tr><td>Mobil telefon</td><td><input name="Phone" value="@s.Phone" /></td></tr>
+        <tr><td>Kirish darajasi</td><td><select name="Access">
+            @foreach (var a in Enum.GetValues<AccessLevel>()) { <option value="@((int)a)" selected="@(a == s.Access)" disabled="@((int)a < U.Level)">@((int)a) — @a</option> }
+        </select></td></tr>
+        <tr><td>Faol.</td><td><select name="IsActive"><option value="true" selected="@s.IsActive">актив.</option><option value="false" selected="@(!s.IsActive && !isNew)">уволен</option></select></td></tr>
+        <tr><td>Tug'ilgan kuni</td><td><input name="BirthDate" type="date" value="@D(s.BirthDate)" /></td></tr>
+        <tr><td>Jinsi</td><td><select name="Gender"><option value=""></option><option selected="@(s.Gender == "М")">М</option><option selected="@(s.Gender == "Ж")">Ж</option></select></td></tr>
+        <tr><td>Telegram ID</td><td><input name="TelegramId" value="@s.TelegramId" /></td></tr>
+        <tr><td>Nail ID</td><td><input name="NailId" value="@s.NailId" /></td></tr>
+        <tr><td>Extra</td><td><input name="Extra" type="number" value="@s.Extra" /> <small>66 — savdo yuklash</small></td></tr>
+        <tr><td>Kod (XML, U)</td><td><input name="Code" value="@s.Code" placeholder="@(isNew ? "" : s.Id.ToString())" /></td></tr>
+    </table>
+    <input type="submit" value="Saqlash" /> <a href="/users.php">← Foydalanuvchilar</a>
+</form>
