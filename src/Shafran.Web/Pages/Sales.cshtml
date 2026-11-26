@@ -1,32 +1,50 @@
 @page "/sales.php"
 @model SalesModel
 @{
-    ViewData["Title"] = U.T("Aptekalar bo'yicha (oydan boshlab)");
-    string Mk(IEnumerable<SalesRow> rows) { var s = rows.Sum(x => x.Sale); var p = rows.Sum(x => x.Profit); return s - p == 0 ? "0.00" : (p / (s - p) * 100).ToString("0.00"); }
+    ViewData["Title"] = "Dashboard";
+    string Mk(decimal s, decimal p) => (s - p == 0 ? 0 : p / (s - p) * 100).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(".", ",");
 }
+@* разметка как в оригинале (sales.php): загрузка SALE.XML, таблица на каждый день с начала месяца *@
 @if (U.CanUploadSales)
 {
-    <form method="post" enctype="multipart/form-data" class="form">
-        SALE.XML: <input type="file" name="fileToUpload" accept=".xml,.zip" required /> <input type="submit" value="@U.T("Yuklash")" />
-        @if (Model.Msg != null) { <span class="msg-ok">@Model.Msg</span> }
+    <form action="/sales.php" method="post" enctype="multipart/form-data">
+        <input type="file" name="fileToUpload" id="fileToUpload">
+        <input type="submit" value="Загрузить файл" name="submit">
     </form>
+    @if (Model.Msg != null) { <font color="green">@Model.Msg</font> }
 }
-@if (Model.LastDay == null) { <p class="empty">SALE.XML hali yuklanmagan</p> }
-
-@foreach (var (title, rows) in new[] { (Model.Day.Count > 0 ? D(Model.LastDay) : null, Model.Day), (D(Model.From) + " — " + D(Model.To), Model.Rows) })
+<h2> @U.T("Aptekalar bo'yicha savdo (oydan boshlab)") </h2>
+@foreach (var (day, rows) in Model.Days)
 {
-    if (title == null) { continue; }
-    int i = 0;
-    <h3>@title</h3>
-    <table class="grid sortable">
-        <thead><tr><th></th><th>@U.T("Filial")</th><th>@U.T("Savdo")</th><th>@U.T("Foyda")</th><th>@U.T("Nacenka")</th></tr></thead>
-        <tbody>
+    var i = 0;
+    <table class="table_price" width="100%">
+        <caption> @day.ToString("dd.MM.yyyy") </caption>
+        <tr>
+            <td> </td>
+            <td><b> @U.T("Filial") </b></td>
+            <td align="right"><b> @U.T("Savdo") </b></td>
+            <td align="right"><b> @U.T("Foyda") </b></td>
+            <td align="right"><b> @U.T("Nacenka") </b></td>
+        </tr>
         @foreach (var r in rows)
         {
             i++;
-            <tr><td>@i</td><td>@r.Name</td><td class="num">@Money(r.Sale)</td><td class="num">@Money(r.Profit)</td><td class="num">@r.Markup.ToString("0.00")</td></tr>
+            <tr>
+                <td> @i </td>
+                <td> @r.Name </td>
+                <td align="right">@Ru2(r.Sale)</td>
+                <td align="right">@Ru2(r.Profit)</td>
+                <td align="right">@Mk(r.Sale, r.Profit)</td>
+                <td> </td>
+            </tr>
         }
-        </tbody>
-        <tfoot><tr><th></th><th>@U.T("Jami")</th><th class="num">@Money(rows.Sum(x => x.Sale))</th><th class="num">@Money(rows.Sum(x => x.Profit))</th><th class="num">@Mk(rows)</th></tr></tfoot>
-    </table>
+        <tr>
+            <td> </td>
+            <td> <b>@U.T("Jami")</b> </td>
+            <td align="right" nowrap> <b>@Ru2(rows.Sum(x => x.Sale))</b> </td>
+            <td align="right" nowrap> <b>@Ru2(rows.Sum(x => x.Profit))</b> </td>
+            <td align="right" nowrap> <b>@Mk(rows.Sum(x => x.Sale), rows.Sum(x => x.Profit))</b> </td>
+            <td> </td>
+        </tr>
+    </table><br>
 }

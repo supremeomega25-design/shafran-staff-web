@@ -49,11 +49,11 @@ public class TimesheetModel(AppDb db, UserCtx u) : AppPage(db, u)
             .OrderBy(x => x.Time).ThenBy(x => x.Id).Select(x => new { x.StaffId, x.Action, x.Time }).ToListAsync();
         var byStaff = logs.GroupBy(x => x.StaffId).ToDictionary(g => g.Key, g => g.Select(x => (x.Action, x.Time)).ToList());
 
-        // Jarima — суммы из «Xulosa» нарушений за месяц
+        // Jarima — штрафы (поле Jarima в viola.php) нарушений за месяц
         var mStart = Month; var mEnd = Month.AddMonths(1);
         var fines = (await Db.Violations.AsNoTracking().Where(x => x.Date >= mStart && x.Date < mEnd && ids.Contains(x.ViolatorId))
-            .Select(x => new { x.ViolatorId, x.Text }).ToListAsync())
-            .GroupBy(x => x.ViolatorId).ToDictionary(g => g.Key, g => g.Sum(x => FineOf(x.Text)));
+            .Select(x => new { x.ViolatorId, x.Fine, x.Text }).ToListAsync())
+            .GroupBy(x => x.ViolatorId).ToDictionary(g => g.Key, g => g.Sum(x => x.Fine != 0 ? x.Fine : FineOf(x.Text)));
 
         var branchName = Branches.ToDictionary(b => b.Id, b => b.Name);
         var order = Branches.Select((b, i) => (b.Id, i)).ToDictionary(x => x.Id, x => x.i);
@@ -67,15 +67,17 @@ public class TimesheetModel(AppDb db, UserCtx u) : AppPage(db, u)
     public IActionResult OnPost() => Redirect("/timesheet.php?" + StaffFilter.ToQuery(Request.Form));
 
     /// Предел смены — 26 ч: в аптеках бывают суточные дежурства (08:00 → 08:00) и смены через полночь.
-    /// Пара «Keldi → Ketdi» длиннее — значит, сотрудник забыл отметить «Ketdi» (так было 107:05, 71:59 у старого сайта).
+    /// Пара «Keldi → Ketdi» длиннее — значит, сотрудник забыл отметить «Ketdi» (у старого сайта из-за этого 107:05, 71:59, 47:59).
     public const double MaxShiftHours = 26;
 
-    /// Отработанное время по дням месяца — по парам «Keldi → Ketdi»:
-    ///  • время пары засчитывается в день прихода (Keldi), смена может перейти через полночь, но не длиннее MaxShiftHours;
-    ///  • «Keldi» без «Ketdi» (или пара длиннее MaxShiftHours) — время не засчитывается, день помечается «Ketdi yo'q»;
+    /// Отработанное время по дням месяца — по парам «Keldi → Ketdi», как в оригинале:
+    ///  • смена через полночь делится по дням: до 23:59 — в день прихода, с 00:00 — в следующий день
+    ///    (как в оригинале: 09:19 → 11:00 следующего дня = 14:40 + 11:00; полные сутки = 23:59);
+    ///  • «Keldi» без «Ketdi» (или пара длиннее MaxShiftHours) — время не засчитывается, день помечается «Ketdi yo'q»
+    ///    (оригинал в этом случае считает до следующей отметки через несколько суток — отсюда 71:59, 107:05);
     ///  • повторный «Keldi» при открытой смене — предыдущий приход остаётся без ухода; «Ketdi» без прихода — пропускается;
-    ///  • сегодняшняя открытая смена (сотрудник сейчас на работе) считается до текущего момента.
-    /// Notes[день] — пояснение для подсказки: «08:05–23:25», «Keldi 10:35, Ketdi yo'q», «Keldi 08:00 — hozir ishda».
+    ///  • сегодняшняя открытая смена (сотрудник сейчас на работе) не считается, как в оригинале, — только подсказка «hozir ishda».
+    /// Notes[день] — пояснение для подсказки: «08:05–23:25», «00:00–09:20», «Keldi 10:35, Ketdi yo'q», «Keldi 08:00 — hozir ishda».
     public static (Dictionary<DateOnly, int> Minutes, Dictionary<DateOnly, string> Notes, HashSet<DateOnly> Missing) Compute(
         List<(int Action, DateTime Time)> logs, DateOnly month, DateTime now, double maxHours = MaxShiftHours)
     {
@@ -85,9 +87,20 @@ public class TimesheetModel(AppDb db, UserCtx u) : AppPage(db, u)
         void Note(DateOnly d, string n) => notes[d] = notes.TryGetValue(d, out var old) ? old + "; " + n : n;
         void Pair(DateTime from, DateTime to)
         {
-            var d = DateOnly.FromDateTime(from);
-            sec[d] = sec.GetValueOrDefault(d) + (int)(to - from).TotalSeconds;
-            Note(d, $"{from:HH:mm}–{to:HH:mm}" + (DateOnly.FromDateTime(to) != d ? $" ({to:dd.MM})" : ""));
+            var s = from;
+            while (true)
+            {
+                var d = DateOnly.FromDateTime(s);
+                var next = d.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                var last = to < next;                                    // уход в этот же день
+                var e = last ? to : d.ToDateTime(new TimeOnly(23, 59));  // иначе — до 23:59, как в оригинале
+                if (e < s) e = s;
+                sec[d] = sec.GetValueOrDefault(d) + (int)(e - s).TotalSeconds;
+                Note(d, $"{s:HH:mm}–{(last ? to.ToString("HH:mm") : "24:00")}");
+                if (last) break;
+                s = next;
+                if (s >= to) break;                                      // ушёл ровно в 00:00
+            }
         }
         void Miss(DateTime from)
         {
@@ -112,12 +125,7 @@ public class TimesheetModel(AppDb db, UserCtx u) : AppPage(db, u)
         }
         if (start is DateTime open)
         {
-            if (now >= open && now - open <= max)
-            {
-                var d = DateOnly.FromDateTime(open);
-                sec[d] = sec.GetValueOrDefault(d) + (int)(now - open).TotalSeconds;
-                Note(d, $"Keldi {open:HH:mm} — hozir ishda");
-            }
+            if (now >= open && now - open <= max) Note(DateOnly.FromDateTime(open), $"Keldi {open:HH:mm} — hozir ishda");
             else Miss(open);
         }
         bool InMonth(DateOnly d) => d.Year == month.Year && d.Month == month.Month;
@@ -128,7 +136,8 @@ public class TimesheetModel(AppDb db, UserCtx u) : AppPage(db, u)
 
     static decimal FineOf(string text)
     {
-        var m = Regex.Match(text ?? "", @"Xulosa:\s*([\d\s]+)");
+        var m = Regex.Match(text ?? "", @"Jarima:\s*(\d[\d ]*)");
+        if (!m.Success) m = Regex.Match(text ?? "", @"Xulosa:\s*(\d[\d ]*)");
         return m.Success && decimal.TryParse(m.Groups[1].Value.Replace(" ", ""), out var v) ? v : 0;
     }
 }

@@ -1,10 +1,17 @@
 @page "/line_edit.php"
 @model LineEditModel
-@{ ViewData["Title"] = U.T("E'lon"); }
-<h3>@U.T("E'lon")</h3>
-@if (Model.Saved) { <p class="ok">OK</p> }
-<form method="post" class="form">
-    <textarea name="text" rows="4" cols="80">@Model.Text</textarea><br />
-    <input type="submit" value="@U.T("Saqlash")" />
-    <small>@Dt(Model.Updated)</small>
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале: три поля — Текст RUS, Матн УЗБ, Matn UZB *@
+<form enctype="multipart/form-data" name="line" method="post" asp-antiforgery="true">
+<center>
+<table border="0" width="100%">
+    <tr><td>Текст RUS: </td><td> <input type="text" name="text_ru" value="@Model.TextRu" size="60"></td></tr>
+    <tr><td>Матн УЗБ: </td><td> <input type="text" name="text_uz" value="@Model.TextUz" size="60"></td></tr>
+    <tr><td>Matn UZB: </td><td> <input type="text" name="text_lat" value="@Model.Text" size="60"></td></tr>
+    <input type="hidden" name="id" value="@Model.Id">
+</table>
+</center>
+<br>
+@if (Model.Saved) { <font color="green">OK</font><br> }
+<input type="submit" value="Junatish">
 </form>

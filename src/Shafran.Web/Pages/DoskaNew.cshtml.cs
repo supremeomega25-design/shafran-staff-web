@@ -29,7 +29,8 @@ public class DoskaNewModel(AppDb db, UserCtx u, IConfiguration cfg, IWebHostEnvi
 
     async Task LoadAsync()
     {
-        StaffList = await Db.Staff.AsNoTracking().Where(x => x.IsActive && x.Access != AccessLevel.Mijoz).OrderBy(x => x.FullName).ToListAsync();
+        StaffList = (await Db.Staff.AsNoTracking().Where(x => x.IsActive && x.Id != 0 && x.Access != AccessLevel.Mijoz).ToListAsync())
+            .OrderBy(x => x.FullName.Trim(), StringComparer.Ordinal).ToList();
         ProjectList = await Db.Projects.AsNoTracking().OrderByDescending(x => x.Id).ToListAsync();
     }
 
@@ -53,7 +54,8 @@ public class DoskaNewModel(AppDb db, UserCtx u, IConfiguration cfg, IWebHostEnvi
             Deadline = deadline == default ? Clock.Today : deadline,
             CreatedAt = Clock.Now,
             Priority = Math.Clamp(prioritet == 0 ? 2 : prioritet, 1, 3),
-            Category = cat == 2 ? TaskCategory.Dorixona : TaskCategory.Ofis,
+            // формы оригинала нет поля категории: «ФИЛИАЛ:: текст» (из murojaat) — Dorixona, иначе Ofis
+            Category = cat == 2 || zayavka_id != null ? TaskCategory.Dorixona : TaskCategory.Ofis,
             ProjectId = project_id,
         };
 

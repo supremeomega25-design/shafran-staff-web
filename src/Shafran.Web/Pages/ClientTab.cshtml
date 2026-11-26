@@ -1,45 +1,49 @@
 @page "/client_tab.php"
 @model ClientTabModel
 @{
-    ViewData["Title"] = U.T("Jadval");
-    var ann = Model.Announcement;
+    ViewData["Title"] = "Dashboard";
+    string N(decimal v) => v.ToString("#,0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(",", " ").Replace(".", ",");   // 4 531 536,35
 }
-@if (!string.IsNullOrWhiteSpace(ann)) { <div class="banner"><marquee>@ann</marquee></div> }
-<h3>@U.T("Jadval") @Model.Client?.FullName</h3>
-<form method="post" enctype="multipart/form-data" class="form">
-    @if (U.IsManager)
-    {
-        <span>Mijoz:</span>
-        <select name="admin_view_client" onchange="this.form.submit()"><option value="NOT"></option>
-            @foreach (var c in Model.Clients) { <option value="@c.Id" selected="@(c.Id == Model.Client?.Id)">@c.FullName</option> }
-        </select>
-    }
-    <input type="hidden" name="by" value="@Model.By" />
-    <input type="date" name="d1" value="@D(Model.D1)" />
-    <input type="date" name="d2" value="@D(Model.D2)" />
-    <input type="submit" value="@U.T("Filtr")" />
-</form>
-@if (Model.Client != null)
+@section Head {
+<style>
+    .marquee { width: 70%; overflow: hidden; white-space: nowrap; display: block; margin: 0 auto; background: #ff0000; }
+    .marquee span { display: inline-block; padding-left: 100%; animation: marquee 15s linear infinite; color: blue; font-weight: bold; }
+    @@keyframes marquee { 0% { transform: translate(0, 0); } 100% { transform: translate(-100%, 0); } }
+</style>
+}
+@* разметка как в оригинале (client_tab.php) *@
+<div class="marquee"><span>@Model.Announcement</span></div>
+@if (U.IsManager)
 {
-    <div class="cats">
-        [ <a href="@Model.TabUrl("products")" class="@(Model.By == "products" ? "on" : "")">@U.T("Mahsulotlar bo'yicha")</a>
-        | <a href="@Model.TabUrl("producers")" class="@(Model.By == "producers" ? "on" : "")">@U.T("Ishlab chiqaruvchilar bo'yicha")</a>
-        | <a href="@Model.TabUrl("suppliers")" class="@(Model.By == "suppliers" ? "on" : "")">@U.T("Ta'minotchilar bo'yicha")</a> ]
-    </div>
-    <h4>@U.T("Filial")</h4>
-    <table class="grid sortable">
-        <thead><tr><th>@U.T("Filial")</th><th>@U.T("Soni")</th><th>@U.T("Savdo")</th><th>@U.T("Qoldiq")</th></tr></thead>
-        <tbody>
-        @foreach (var r in Model.ByBranch) { <tr><td>@r.Name</td><td class="num">@Num(r.Qty)</td><td class="num">@Money(r.Sale)</td><td class="num">@Num(r.Stock)</td></tr> }
-        </tbody>
-        <tfoot><tr><th></th><th class="num">@Num(Model.ByBranch.Sum(x => x.Qty))</th><th class="num">@Money(Model.ByBranch.Sum(x => x.Sale))</th><th class="num">@Num(Model.ByBranch.Sum(x => x.Stock))</th></tr></tfoot>
-    </table>
-    <h4>@U.T(Model.By switch { "producers" => "Ishlab chiqaruvchilar bo'yicha", "suppliers" => "Ta'minotchilar bo'yicha", _ => "Mahsulotlar bo'yicha" })</h4>
-    <table class="grid sortable">
-        <thead><tr><th>№</th><th>@U.T("Nomi")</th><th>@U.T("Soni")</th><th>@U.T("Savdo")</th><th>@U.T("Qoldiq")</th></tr></thead>
-        <tbody>
-        @{ var i = 0; }
-        @foreach (var r in Model.Rows) { i++; <tr><td>@i</td><td>@r.Name</td><td class="num">@Num(r.Qty)</td><td class="num">@Money(r.Sale)</td><td class="num">@Num(r.Stock)</td></tr> }
-        </tbody>
-    </table>
+    <br><form enctype="multipart/form-data" name="filtr" method="post" action="/client_tab.php" asp-antiforgery="true">Mijoz: <select name="admin_view_client" size="1" required>
+        <option value="NOT" selected="@(Model.Client == null)"> </option>
+        @foreach (var c in Model.Clients) { <option value="@c.Id" selected="@(c.Id == Model.Client?.Id)"> @c.FullName </option> }
+    </select>
+    &nbsp;&nbsp;&nbsp;&nbsp; <input type="submit" value="OK">
+    </form>
+}
+<h2> Mijoz: @Model.Client?.FullName </h2>
+@if (Model.Client != null && Model.AccessTitle.Length > 0)
+{
+    <h2> Ruxsat: @Model.AccessTitle </h2>
+    <form enctype="multipart/form-data" name="filtr" method="post" action="/client_tab.php" asp-antiforgery="true">
+        <select name="filtr_fil" size="1" required><option value="NOT" selected="@(Model.Fil == null)"> Filial </option>@foreach (var (c, n) in Model.BranchOpts) { <option value="@c" selected="@(c == Model.Fil)"> @n</option> }</select>
+        <select name="filtr_tovar" size="1" required><option value="NOT" selected="@(Model.Tovar == null)"> Mahsulot </option>@foreach (var (c, n) in Model.GoodOpts) { <option value="@c" selected="@(c == Model.Tovar)">@n</option> }</select>
+        <select name="filtr_proizvoditel" size="1" required><option value="NOT" selected="@(Model.Proizvoditel == null)"> Ishlab chiqaruvchi </option>@foreach (var (c, n) in Model.ProducerOpts) { <option value="@c" selected="@(c == Model.Proizvoditel)">@n</option> }</select>
+        <select name="period" size="1" required><option value="tek" selected="@(Model.Period == "tek")"> Joriy oy </option><option value="prosh" selected="@(Model.Period == "prosh")"> O'tgan oy </option></select>
+        &nbsp;&nbsp;&nbsp;&nbsp; <input type="hidden" name="client_filtr" value="@Model.Client.Id"> <input type="submit" value="Filtrlash">
+    </form><br>
+    @if (Model.Filtered)
+    {
+        <table border="1" class="table_blur">
+            <tr><th> Filial </th> <th> Mahsulot </th> <th> Ishlab chiqaruvchi </th> <th> Ta'minotchilar </th> <th> Kirim soni </th> <th> Kirim sum. </th> <th> Sotish soni </th> <th> Sotish sum. </th> <th> Qoldiq soni </th> <th> Qoldiq sum. </th></tr>
+            @foreach (var r in Model.Rows)
+            {
+                <tr> <td> @r.Branch </td> <td> @r.Good </td> <td> @r.Producer </td> <td> @r.Supplier </td>
+                    <td align="right" nowrap> @N(r.InQty) </td> <td align="right" nowrap> @N(r.InSum) </td>
+                    <td align="right" nowrap> @N(r.SaleQty) </td> <td align="right" nowrap> @N(r.SaleSum) </td>
+                    <td align="right" nowrap> @N(r.StockQty) </td> <td align="right" nowrap> @N(r.StockSum) </td></tr>
+            }
+        </table>
+    }
 }

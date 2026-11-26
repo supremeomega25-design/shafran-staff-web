@@ -1,31 +1,57 @@
 @page "/staff_apteka.php"
 @model StaffAptekaModel
-@{ ViewData["Title"] = U.T("Xodimlar"); }
-<h3>@U.T("Xodimlar") @if (U.IsAdmin) { <a class="btn" href="/users.php">+ @U.T("Qo'shish")</a> }</h3>
-@foreach (var g in Model.Groups)
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале (staff_apteka.php) *@
+<a href="/staff_info.php"><font color="black"> Xodimlar buyich jadvalini ko'rsatish </font></a><br><br><br>
+@foreach (var (b, list) in Model.Groups)
 {
-    <h4>@g.Key</h4>
-    <table class="grid sortable">
-        <thead><tr><th>№</th><th>@U.T("Ism va familiya")</th><th>@U.T("Lavozim")</th><th>@U.T("Status")</th><th>@U.T("Ish rejimi")</th><th>@U.T("Reyting")</th>
-            @if (U.IsAdmin) { <th>@U.T("Maosh")</th> }
-            <th>@U.T("Mobil telefon")</th><th>@U.T("Tug'ilgan kuni")</th><th>@U.T("Jinsi")</th><th>@U.T("Kirish darajasi")</th><th></th></tr></thead>
-        <tbody>
-        @{ var i = 0; }
-        @foreach (var s in g)
+    var i = 0;
+    <table class="table_price" width="1100px"><caption> @b.Name <small>
+        @if (!b.IsOffice && !string.IsNullOrEmpty(b.Phone)) { <text>&nbsp;&nbsp;&nbsp; </text><font color="#ccbf9d"> <img src="/img/phone.png" width="17"> <a href="tel:@b.Phone">@b.Phone </a></font> }
+        @if (!b.IsOffice && !string.IsNullOrEmpty(b.Category)) { <text>&nbsp;&nbsp;&nbsp; </text><font color="#ccbf9d"> <img src="/img/categ.png" width="20"> @b.Category </font> }
+        &nbsp;&nbsp;&nbsp; <font color="#ccbf9d"> <img src="/img/time.png" width="20"> @b.WorkMode </font></small></caption>
+        <tr>
+            <th> № </th>
+            <th align="center"> @U.T("Ism va familiya") </th>
+            <th align="center"> @U.T("Lavozim") </th>
+            <th align="center"> Status </th>
+            <th align="center"> @U.T("Ish rejimi") </th>
+            <th align="center"> @U.T("Reyting") </th>
+            <th align="center"> <img src="/img/viola.png" width="15"> </th>
+            <th> </th><th align="center"> @U.T("Maosh") </th>
+            <th align="center"> @U.T("Mobil telefon") </th>
+            <th align="center"> @U.T("Tug'ilgan kuni") </th>
+            <th align="center"> @U.T("Jinsi") </th>
+            <th align="center"> @U.T("Kirish darajasi") </th>
+        </tr>
+        @foreach (var s in list)
         {
             i++;
+            var l = Model.LastLog.GetValueOrDefault(s.Id);
+            var vc = Model.ViolCount.GetValueOrDefault(s.Id);
             <tr>
-                <td>@i</td>
-                <td>@if (U.IsAdmin) { <a href="/staff_info.php?id=@s.Id">@s.FullName</a> } else { @s.FullName }</td>
-                <td>@s.Position</td><td>@s.Status</td><td>@s.WorkMode</td><td class="num">@s.Rating.ToString("0.##")</td>
-                @if (U.IsAdmin) { <td class="num">@Money(s.Salary)</td> }
-                <td>@s.Phone</td><td>@D(s.BirthDate)</td><td>@s.Gender</td><td>@((int)s.Access) @s.Access</td>
-                <td class="nowrap">
-                    <a href="/viola.php?v_id=@s.Id" title="@U.T("Qoidabuzarliklar")">⚠ @Model.ViolCount.GetValueOrDefault(s.Id)</a>
-                    @if (U.IsManager) { <a href="/viola_new.php?violator_id=@s.Id">+</a> }
+                <td nowrap> @i &nbsp;
+                    @if (l != null)
+                    {
+                        var at = l.Time.ToString("yyyy-MM-dd HH:mm");
+                        if (l.Action == 2) { <img src="/img/white_round.png" width="7" title="@at - @l.Branch?.Name"> }
+                        else if (l.BranchId == null || l.BranchId == s.BranchId) { <img src="/img/pr_3.png" width="7" title="@at"> }
+                        else { <img src="/img/pr_2.png" width="7" title="@at - @l.Branch?.Name"> }
+                    }
                 </td>
+                <td> @s.FullName </td>
+                <td> @s.Position </td>
+                <td> @s.Status </td>
+                <td align="center">@(s.WorkStart == null ? " - " : s.WorkMode)</td>
+                <td align="center"> @s.Rating.ToString("0.##") </td>
+                <td align="center"> <a href="/viola.php?v_id=@s.Id"><font color="red"> @(vc > 0 ? vc.ToString() : "") </font></a> </td>
+                <td><a href="/viola_new.php?violator_id=@s.Id" title="Yangi qoida buzishni qo'shish"><font color="red"> + </font></a> </td>
+                <td align="right"> @(U.Level <= 1 && s.Salary != 0 ? Money0(s.Salary) : "") </td>
+                <td align="center"> <a href="tel:@s.Phone"><font color="black"> @s.Phone </font></a></td>
+                <td align="center"> @D(s.BirthDate) </td>
+                <td align="center"> @(s.Gender switch { "М" or "M" or "Erk." => "Erk.", "Ж" or "Ayol" => "Ayol", _ => s.Gender }) </td>
+                <td align="center"> @((int)s.Access) </td>
             </tr>
         }
-        </tbody>
-    </table>
+    </table> <br>
 }

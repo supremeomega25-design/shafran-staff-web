@@ -21,7 +21,9 @@ public class DoskaEditModel(AppDb db, UserCtx u) : AppPage(db, u)
         if (t == null) return NotFound();
         if (!Can(t)) return Denied();
         Item = t;
-        StaffList = await Db.Staff.AsNoTracking().Where(x => (x.IsActive && x.Access != AccessLevel.Mijoz) || x.Id == t.PerformerId || x.Id == t.AuditorId).OrderBy(x => x.FullName).ToListAsync();
+        // как в оригинале: в списке и уволенные сотрудники, порядок — от Я к А
+        StaffList = (await Db.Staff.AsNoTracking().Where(x => x.Id != 0 && x.Access != AccessLevel.Mijoz).ToListAsync())
+            .OrderByDescending(x => x.FullName.Trim(), StringComparer.Ordinal).ToList();
         ProjectList = await Db.Projects.AsNoTracking().Where(x => x.ClosedAt == null || x.Id == t.ProjectId).OrderByDescending(x => x.Id).ToListAsync();
         return Page();
     }
@@ -39,8 +41,9 @@ public class DoskaEditModel(AppDb db, UserCtx u) : AppPage(db, u)
         if (auditor_id is int a && await Db.Staff.AnyAsync(x => x.Id == a)) t.AuditorId = a;
         if (deadline != default) t.Deadline = deadline;
         t.Priority = Math.Clamp(prioritet, 1, 3);
-        t.Category = cat == 2 ? TaskCategory.Dorixona : TaskCategory.Ofis;
-        t.ProjectId = project_id;
+        // категория и проект меняются, только если пришли в форме (в форме оригинала их нет)
+        if (cat is 1 or 2) t.Category = cat == 2 ? TaskCategory.Dorixona : TaskCategory.Ofis;
+        if (Request.Form.ContainsKey("project_id")) t.ProjectId = project_id;
         await Db.SaveChangesAsync();
         return Redirect("/index.php#" + t.Id);
     }

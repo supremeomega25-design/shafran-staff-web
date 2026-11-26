@@ -1,0 +1,13 @@
+@page "/project_add.php"
+@model ProjectAddModel
+@{ Layout = "_Popup"; ViewData["Title"] = "Loyiha +"; var t = Model.Item!; }
+<b>@t.Id</b> @t.Text<br><br>
+<form method="post" action="/project_add.php" asp-antiforgery="true">
+    <input type="hidden" name="id" value="@t.Id">
+    @U.T("Loyiha"): <select name="project_id">
+        <option value="">—</option>
+        @foreach (var p in Model.Projects) { <option value="@p.Id" selected="@(p.Id == t.ProjectId)">@p.Name</option> }
+    </select>
+    <input type="submit" value="Junatish">
+</form>
+@if (Model.Saved) { <p><font color="green">OK</font></p><script>if (window.opener) window.opener.location.reload();</script> }

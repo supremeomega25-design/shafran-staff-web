@@ -13,10 +13,15 @@ public class FinOrgModel(AppDb db, UserCtx u) : AppPage(db, u)
     public string? Error { get; set; }
     public string? Q { get; set; }
 
-    public async Task<IActionResult> OnGetAsync(string? q)
+    public string? St { get; set; }
+    public FinOrg? Edit { get; set; }
+
+    /// как в оригинале: ?st=id|name — сортировка, ?doit=1&id= — подставить организацию в форму (новое название)
+    public async Task<IActionResult> OnGetAsync(string? q, string? st, int? doit, int? id)
     {
         if (!U.IsManager) return Denied();
-        Q = q;
+        Q = q; St = st;
+        if (doit == 1 && id is int eid) Edit = await Db.FinOrgs.AsNoTracking().FirstOrDefaultAsync(x => x.Id == eid);
         await LoadAsync();
         return Page();
     }
@@ -25,7 +30,7 @@ public class FinOrgModel(AppDb db, UserCtx u) : AppPage(db, u)
     {
         var qq = Db.FinOrgs.AsNoTracking().Where(x => !x.IsDeleted);
         if (!string.IsNullOrWhiteSpace(Q)) { var s = Q.Trim().ToLower(); qq = qq.Where(x => x.Name.ToLower().Contains(s)); }
-        Rows = await qq.OrderBy(x => x.Id).ToListAsync();
+        Rows = St == "name" ? (await qq.ToListAsync()).OrderBy(x => x.Name.Trim(), StringComparer.Ordinal).ToList() : await qq.OrderBy(x => x.Id).ToListAsync();
     }
 
     public async Task<IActionResult> OnPostAsync(int? id, string? name)

@@ -1,22 +1,22 @@
 @page "/client_admin.php"
 @model ClientAdminModel
 @{
-    ViewData["Title"] = U.T("Ruxsat");
+    ViewData["Title"] = "Dashboard";
     string TN(string? t) => t switch { "good" => "Mahsulotlar", "producer" => "Ishlab chiqaruvchilar", "org" => "Ta'minotchilar", _ => "" };
 }
-<form method="post" class="form">
-    <select name="client" required>
-        <option value=""></option>
-        @foreach (var s in Model.Clients) { <option value="@s.Id" selected="@(s.Id == Model.Client?.Id)">@s.FullName@(s.Access == AccessLevel.Mijoz ? "" : " (xodim)")</option> }
-    </select>
-    <select name="type">
-        <option value=""></option>
-        <option value="good" selected="@(Model.Type == "good")">Mahsulotlar</option>
-        <option value="producer" selected="@(Model.Type == "producer")">Ishlab chiqaruvchilar</option>
-        <option value="org" selected="@(Model.Type == "org")">Ta'minotchilar</option>
-        <option value="off">Ruxsatni o'chirish</option>
-    </select>
-    <input type="submit" value="OK" />
+@* верхняя форма — как в оригинале (client_admin.php): «Ruxsat berish», Mijoz, Ruxsat turi *@
+<h1> Ruxsat berish </h1><form enctype="multipart/form-data" name="filtr" method="post" action="/client_admin.php" asp-antiforgery="true">Mijoz: <select name="client" size="1" required>
+    <option value="NOT" selected="@(Model.Client == null)"> </option>
+    @foreach (var s in Model.Clients) { <option value="@s.Id" selected="@(s.Id == Model.Client?.Id)"> @s.FullName </option> }
+</select> &nbsp;&nbsp;&nbsp;&nbsp; Ruxsat turi
+<select name="type" size="1" required>
+    <option value="NOT" selected="@(Model.Type == null)"> </option>
+    <option value="good" selected="@(Model.Type == "good")"> Mahsulotlar </option>
+    <option value="producer" selected="@(Model.Type == "producer")"> Ishlab chiqaruvchilar </option>
+    <option value="org" selected="@(Model.Type == "org")"> Ta'minotchilar </option>
+    <option value="off"> Ruxsatni o'chirish </option>
+</select>
+&nbsp;&nbsp;&nbsp;&nbsp; <input type="submit" value="OK">
 </form>
 @if (Model.Client != null)
 {

@@ -18,7 +18,7 @@ public class FinZayavkaModel(AppDb db, UserCtx u) : AppPage(db, u)
         var q = Db.FinRequests.AsNoTracking().Include(x => x.Author).AsQueryable();
         if (!U.IsManager) { var me = Me.Id; q = q.Where(x => x.AuthorId == me); }
         // по умолчанию: новые и подтверждённые без ордера; ?all=1 — все
-        if (!All) q = q.Where(x => x.Status == 0 || (x.Status == 1 && x.OrderId == null));
+        // как в оригинале: показываются все заявки (группами по сроку)
         Rows = await q.OrderByDescending(x => x.Deadline).ThenByDescending(x => x.Id).Take(1000).ToListAsync();
     }
 

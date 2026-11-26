@@ -164,7 +164,13 @@ public class Announcement
 {
     public int Id { get; set; }
     [MaxLength(20)] public string Scope { get; set; } = "doska";
+    /// Matn UZB (латиница) — основной текст
     public string Text { get; set; } = "";
+    /// Текст RUS / Матн УЗБ (кириллица) — как три поля line_edit.php оригинала
+    public string? TextRu { get; set; }
+    public string? TextUz { get; set; }
+    /// Текст для языка интерфейса: 1 Рус, 2 Ўзб, 3 O'zb (пустой — латиница)
+    public string For(int lang) => (lang == 1 ? TextRu : lang == 2 ? TextUz : null) is { Length: > 0 } t && t.Trim().Length > 0 ? t : Text;
     public DateTime UpdatedAt { get; set; }
 }
 
@@ -283,6 +289,7 @@ public class SubReport
 }
 
 /// «Прочие» в итоговом чеке: наличные по местам (Сейф, Самарканд, Кадышева …), обновляются в fin_cash_updater.php
+/// «Прочие» (fin_cash_updater.php): наличные вне сейфа. Code — имя поля формы оригинала (samar1…4, podotchet, plastik, kass_depoz)
 public class CashPlace
 {
     public int Id { get; set; }
@@ -290,6 +297,8 @@ public class CashPlace
     public decimal Amount { get; set; }
     public int Sort { get; set; }
     public DateTime UpdatedAt { get; set; }
+    [MaxLength(30)] public string? Code { get; set; }
+    public int? UpdatedById { get; set; }
 }
 
 public class ImportLog
@@ -413,6 +422,18 @@ public class Violation
     public int AuthorId { get; set; }
     public Staff? Author { get; set; }
     public DateTime CreatedAt { get; set; }
+    // как в карточке оригинала (viola.php): участники и их подтверждения (check.png), пояснение, вывод, штраф
+    public DateTime? ViolatorOkAt { get; set; }        // Qoida buzarchi ✓
+    public int? HeadId { get; set; }                   // Zaveduyushiy (заведующий филиала нарушителя)
+    public int? HeadOkById { get; set; }               // кто подтвердил за заведующего
+    public DateTime? HeadOkAt { get; set; }
+    public int? CuratorId { get; set; }                // Kurator
+    public DateTime? CuratorOkAt { get; set; }
+    public int? AdminId { get; set; }                  // Administratsiya
+    public DateTime? AdminOkAt { get; set; }
+    public string? Explanation { get; set; }           // Tushuntirish
+    public string? Conclusion { get; set; }            // Xulosa
+    public decimal Fine { get; set; }                  // Jarima
 }
 
 /// Ortiqcha / muhimliklar (izlish.php) — строки загруженного CSV излишков/потребностей

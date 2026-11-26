@@ -23,6 +23,13 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
     [BindProperty(SupportsGet = true, Name = "stat_perfomer")] public int? StatPerformer { get; set; }
     [BindProperty(SupportsGet = true, Name = "stat_perfomer_ready")] public int? StatPerformerReady { get; set; }
     [BindProperty(SupportsGet = true, Name = "stat_perfomer_noready")] public int? StatPerformerNoReady { get; set; }
+    [BindProperty(SupportsGet = true, Name = "stat_perfomer_finish")] public int? StatPerformerFinish { get; set; }
+    [BindProperty(SupportsGet = true, Name = "stat_active_task")] public int? StatActive { get; set; }
+    [BindProperty(SupportsGet = true, Name = "finished")] public int? StatFinished { get; set; }
+    [BindProperty(SupportsGet = true, Name = "deadline")] public int? StatDeadline { get; set; }
+    /// переход со stat.php: показываются задачи всех статусов по условию ссылки (режим доски не ограничивает)
+    bool FromStat => StatAuthor != null || StatPerformer != null || StatPerformerReady != null || StatPerformerNoReady != null
+        || StatPerformerFinish != null || StatActive != null || StatFinished != null || StatDeadline != null;
 
     /// null = VSE (все)
     public int? FiltrId { get; set; }
@@ -31,12 +38,36 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
     public string? Announcement { get; set; }
     public string? ProjectName { get; set; }
 
-    public async Task OnGetAsync()
+    public async Task<IActionResult> OnGetAsync(string? conf, int? id, int? pre_id)
     {
+        // ссылки карточки как в оригинале: index.php?conf=adm_done (Bajarildi) / adm_cancel (O'chirish) &id=&pre_id=
+        if ((conf == "adm_done" || conf == "adm_cancel") && id is int tid)
+        {
+            var t = await Find(tid);
+            if (t != null && CanControl(t))
+            {
+                if (conf == "adm_done")
+                {
+                    if (t.AuthorId == Me.Id) t.AuthorConfirmedAt ??= Clock.Now;
+                    if (t.AuditorId == Me.Id || U.IsAdmin) t.AuditedAt ??= Clock.Now;
+                    t.ClosedAt ??= Clock.Now;
+                }
+                else
+                {
+                    t.DeletedAt = Clock.Now; t.DeletedById = Me.Id;
+                    if (t.ZayavkaId is int zid && await Db.Zayavkas.FindAsync(zid) is { } z && z.TaskId == t.Id) { z.Status = 0; z.TaskId = null; }
+                }
+                await Db.SaveChangesAsync();
+            }
+            else if (t != null) return Denied();
+            // назад к предыдущей карточке (pre_id), режим и категория сохраняются
+            return Redirect(BackUrl(pre_id is > 0 ? pre_id : null));
+        }
         // как в оригинале: фильтр действует только в ответе на «Filtrlash» (у нас — POST → GET с ?filtr_id=)
         if (Request.Cookies.ContainsKey(FilterCookie)) Response.Cookies.Delete(FilterCookie);
         FiltrId = StaffFilter.ParseStaff(Request.Query["filtr_id"]);
         await LoadAsync();
+        return Page();
     }
 
     /// POST index.php {filtr_id} — фильтр по исполнителю (Ijrochi), 0 = BARCHASI. Не запоминается, как в оригинале.
@@ -49,7 +80,7 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
     async Task LoadAsync()
     {
         StaffList = await FilterLists.StaffAsync(Db, U);
-        Announcement = await Db.Announcements.Where(x => x.Scope == "doska").Select(x => x.Text).FirstOrDefaultAsync();
+        Announcement = (await Db.Announcements.AsNoTracking().FirstOrDefaultAsync(x => x.Scope == "doska"))?.For(U.Lang);
 
         var q = Db.Tasks.AsNoTracking()
             .Include(x => x.Author).Include(x => x.Performer).Include(x => x.Auditor).Include(x => x.Requester)
@@ -64,12 +95,13 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
         }
 
         var today = Clock.Today;
-        q = Mode switch
+        if (!FromStat) q = Mode switch
         {
             1 when Zaversh == 1 => q.Where(x => x.ClosedAt == null && x.DoneAt != null),
             2 => q.Where(x => x.ClosedAt == null && x.ReadAt == null),
             3 => q.Where(x => x.ClosedAt != null),
             4 => q.Where(x => x.ClosedAt == null && x.Deadline < today),
+            5 => q,   // mode=5&project_id= — все задачи проекта (ссылка из project.php)
             _ => q.Where(x => x.ClosedAt == null)
         };
 
@@ -81,13 +113,19 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
         }
         if (StatAuthor is int sa) q = q.Where(x => x.AuthorId == sa);
         if (StatPerformer is int sp) q = q.Where(x => x.PerformerId == sp);
-        if (StatPerformerReady is int sr) q = q.Where(x => x.PerformerId == sr && x.DoneAt != null);
-        if (StatPerformerNoReady is int sn) q = q.Where(x => x.PerformerId == sn && x.ReadAt == null);
+        // те же условия, что в колонках stat.php
+        if (StatPerformerReady is int sr) q = q.Where(x => x.PerformerId == sr && x.ReadAt != null && x.DoneAt == null);
+        if (StatPerformerNoReady is int sn) q = q.Where(x => x.PerformerId == sn && x.ReadAt == null && x.DoneAt == null);
+        if (StatPerformerFinish is int sf) q = q.Where(x => x.PerformerId == sf && x.DoneAt != null);
+        if (StatActive is int sa2) q = q.Where(x => x.PerformerId == sa2 && x.ClosedAt == null);
+        if (StatFinished is int sc) q = q.Where(x => x.PerformerId == sc && x.ClosedAt != null);
+        if (StatDeadline is int sd) q = q.Where(x => x.PerformerId == sd && x.ClosedAt == null && x.Deadline < today);
 
         if (FiltrId is int fi)
             q = q.Where(x => x.PerformerId == fi);   // оригинал фильтрует по исполнителю (Ijrochi)
 
-        Tasks = await q.OrderByDescending(x => x.Id).Take(Mode == 3 ? 1000 : 5000).ToListAsync();
+        // как в оригинале: «Yakunlangan» — последние 30 завершённых
+        Tasks = await q.OrderByDescending(x => x.Id).Take(Mode == 3 ? 30 : 5000).ToListAsync();
     }
 
     // ---------- действия по задаче ----------
@@ -187,7 +225,7 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
         if (mode.Length > 0) parts.Add("mode=" + Uri.EscapeDataString(mode));
         if (Request.Query["zaversh"].ToString() is { Length: > 0 } zv) parts.Add("zaversh=" + Uri.EscapeDataString(zv));
         if (cat.Length > 0) parts.Add("cat=" + Uri.EscapeDataString(cat));
-        foreach (var k in new[] { "project_id", "stat_author", "stat_perfomer", "stat_perfomer_ready", "stat_perfomer_noready" })
+        foreach (var k in new[] { "project_id", "stat_author", "stat_perfomer", "stat_perfomer_ready", "stat_perfomer_noready", "stat_perfomer_finish", "stat_active_task", "finished", "deadline" })
             if (Request.Query[k].ToString() is { Length: > 0 } v) parts.Add(k + "=" + Uri.EscapeDataString(v));
         return "/index.php" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "") + (anchor != null ? "#" + anchor : "");
     }

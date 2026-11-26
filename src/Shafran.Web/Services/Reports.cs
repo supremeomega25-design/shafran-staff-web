@@ -35,6 +35,38 @@ public class Reports(AppDb db)
         return d;
     }
 
+    /// Код аптеки -> название как в отчётах Savdo оригинала: из справочника ORG (FOM), иначе название филиала
+    public async Task<Dictionary<string, string>> BranchOrgNamesAsync()
+    {
+        var d = await BranchNamesAsync();
+        var codes = (await db.Branches.AsNoTracking().Where(x => x.Code != null).Select(x => x.Code!).ToListAsync());
+        foreach (var o in await db.ImpOrgs.AsNoTracking().Where(x => codes.Contains(x.Code)).Select(x => new { x.Code, x.Name }).ToListAsync())
+            if (!string.IsNullOrWhiteSpace(o.Name)) d[o.Code] = o.Name.Trim();
+        return d;
+    }
+
+    /// sales.php — по аптекам за каждый день периода (новые дни первыми), внутри дня — по продажам
+    public async Task<List<(DateOnly day, List<SalesRow> rows)>> ByBranchDailyAsync(DateTime from, DateTime toExclusive)
+    {
+        var names = await BranchOrgNamesAsync();
+        var raw = await Sales(from, toExclusive).GroupBy(x => new { x.BranchCode, x.Date.Date })
+            .Select(g => new { g.Key.BranchCode, g.Key.Date, Sale = g.Sum(x => x.Sum), Cost = g.Sum(x => x.CostSum) }).ToListAsync();
+        return raw.GroupBy(x => DateOnly.FromDateTime(x.Date)).OrderByDescending(g => g.Key)
+            .Select(g => (g.Key, g.Select(x => new SalesRow(x.BranchCode, Name(names, x.BranchCode), x.Sale, x.Sale - x.Cost)).OrderByDescending(x => x.Sale).ToList()))
+            .ToList();
+    }
+
+    /// sales_by_staff.php — по сотрудникам за каждый день периода (новые дни первыми)
+    public async Task<List<(DateOnly day, List<SalesRow> rows)>> ByStaffEachDayAsync(DateTime from, DateTime toExclusive)
+    {
+        var names = await StaffNamesAsync();
+        var raw = await Sales(from, toExclusive).GroupBy(x => new { x.StaffCode, x.Date.Date })
+            .Select(g => new { g.Key.StaffCode, g.Key.Date, Sale = g.Sum(x => x.Sum), Cost = g.Sum(x => x.CostSum) }).ToListAsync();
+        return raw.GroupBy(x => DateOnly.FromDateTime(x.Date)).OrderByDescending(g => g.Key)
+            .Select(g => (g.Key, g.Select(x => new SalesRow(x.StaffCode ?? "", StaffName(names, x.StaffCode), x.Sale, x.Sale - x.Cost)).OrderByDescending(x => x.Sale).ToList()))
+            .ToList();
+    }
+
     public async Task<Dictionary<string, string>> StaffNamesAsync()
     {
         var list = await db.Staff.AsNoTracking().Select(x => new { x.Id, x.FullName, x.Code }).ToListAsync();
@@ -117,7 +149,7 @@ public class Reports(AppDb db)
         var first = new DateOnly(today.Year, today.Month, 1).AddMonths(-11);
         var from = first.ToDateTime(TimeOnly.MinValue);
         var to = new DateOnly(today.Year, today.Month, 1).AddMonths(1).ToDateTime(TimeOnly.MinValue);
-        var names = await BranchNamesAsync();
+        var names = await BranchOrgNamesAsync();
         var raw = await Sales(from, to)
             .GroupBy(x => new { x.BranchCode, x.Date.Year, x.Date.Month })
             .Select(g => new { g.Key.BranchCode, g.Key.Year, g.Key.Month, Sale = g.Sum(x => x.Sum), Cost = g.Sum(x => x.CostSum) })
@@ -140,9 +172,34 @@ public class Reports(AppDb db)
                 int i = (x.Year - first.Year) * 12 + x.Month - first.Month;
                 if (i is >= 0 and < 12) { s[i] += x.Sale; p[i] += x.Sale - x.Cost; }
             }
-            return (Name(names, g.Key), s, p);
-        }).OrderByDescending(x => x.s.Sum()).ToList();
-        return (months, rows);
+            return (code: g.Key, name: Name(names, g.Key), s, p);
+        }).ToList();
+
+        // Прошлые месяцы — итоги, перенесённые со старого сайта (sales_monthly.php): у нас SALE есть только с начала переноса.
+        // Meta "sales_monthly_orig": {"months":["2026-11",…], "rows":[{"name":…, "vals":[…]}]}; текущий месяц считаем сами.
+        var json = await db.Meta.AsNoTracking().Where(x => x.Key == "sales_monthly_orig").Select(x => x.Value).FirstOrDefaultAsync();
+        if (json != null)
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var om = doc.RootElement.GetProperty("months").EnumerateArray().Select(x => DateOnly.ParseExact(x.GetString()! + "-01", "yyyy-MM-dd")).ToList();
+            var byName = names.GroupBy(kv => kv.Value.Trim()).ToDictionary(g => g.Key, g => g.Select(kv => kv.Key).ToList());
+            var cur = new DateOnly(today.Year, today.Month, 1);
+            foreach (var r in doc.RootElement.GetProperty("rows").EnumerateArray())
+            {
+                var nm = r.GetProperty("name").GetString()!.Trim();
+                var vals = r.GetProperty("vals").EnumerateArray().Select(v => v.GetDecimal()).ToList();
+                var code = byName.TryGetValue(nm, out var cs) ? cs.FirstOrDefault(c => rows.Any(x => x.code == c)) ?? cs.First() : nm;
+                var row = rows.FirstOrDefault(x => x.code == code);
+                if (row.s == null) { row = (code, nm, new decimal[12], new decimal[12]); rows.Add(row); }
+                for (var j = 0; j < om.Count && j < vals.Count; j++)
+                {
+                    if (om[j] >= cur) continue;
+                    var i = (om[j].Year - first.Year) * 12 + om[j].Month - first.Month;
+                    if (i is >= 0 and < 12) row.s[i] = vals[j];
+                }
+            }
+        }
+        return (months, rows.Select(x => (x.name, x.s, x.p)).OrderByDescending(x => x.s.Sum()).ToList());
     }
 
     public record ClientRow(string Name, decimal Qty, decimal Sale, decimal Profit, decimal Stock);
@@ -227,6 +284,50 @@ public class Reports(AppDb db)
             var s = sales.FirstOrDefault(x => x.Key == k);
             return new ClientRow(Name(names, k), s?.Qty ?? 0, s?.Sale ?? 0, (s?.Sale ?? 0) - (s?.Cost ?? 0), stock.GetValueOrDefault(k));
         }).OrderByDescending(x => x.Sale).ToList();
+    }
+
+    public record TabRow(string BranchCode, string Branch, string Good, string Producer, string Supplier,
+        decimal InQty, decimal InSum, decimal SaleQty, decimal SaleSum, decimal StockQty, decimal StockSum);
+
+    /// client_tab.php — таблица оригинала: по аптеке и товару (и поставщику партии) —
+    /// Kirim (PRIHOD) и Sotish (RASHOD) за период, Qoldiq (BALANCE) сейчас; сумма остатка — по цене продажи партии.
+    public async Task<List<TabRow>> ClientTabAsync(HashSet<string> goods, string? branchCode, string? goodCode, string? producerCode,
+        DateTime from, DateTime toExclusive)
+    {
+        var codes = goods.ToList();
+        if (!string.IsNullOrEmpty(goodCode)) codes = codes.Where(c => c == goodCode).ToList();
+        var gInfo = (await db.ImpGoods.AsNoTracking().Where(x => codes.Contains(x.Code)).Select(x => new { x.Code, x.Name, x.ProducerCode }).ToListAsync())
+            .GroupBy(x => x.Code).ToDictionary(g => g.Key, g => g.First());
+        if (!string.IsNullOrEmpty(producerCode)) codes = codes.Where(c => gInfo.TryGetValue(c, out var g) && g.ProducerCode == producerCode).ToList();
+        var prod = (await db.ImpProducers.AsNoTracking().ToListAsync()).GroupBy(x => x.Code).ToDictionary(g => g.Key, g => g.First().Name);
+        var orgs = (await db.ImpOrgs.AsNoTracking().Select(x => new { x.Code, x.Name }).ToListAsync()).GroupBy(x => x.Code).ToDictionary(g => g.Key, g => g.First().Name);
+
+        var mq = db.ImpMoves.AsNoTracking().Where(x => (x.Kind == "PRIHOD" || x.Kind == "RASHOD") && x.Date >= from && x.Date < toExclusive && codes.Contains(x.GoodCode));
+        var bq = db.ImpBalances.AsNoTracking().Where(x => codes.Contains(x.GoodCode));
+        if (!string.IsNullOrEmpty(branchCode)) { mq = mq.Where(x => x.BranchCode == branchCode); bq = bq.Where(x => x.BranchCode == branchCode); }
+        var moves = await mq.GroupBy(x => new { x.Kind, x.BranchCode, x.GoodCode })
+            .Select(g => new { g.Key.Kind, g.Key.BranchCode, g.Key.GoodCode, Qty = g.Sum(x => x.Qty), Sum = g.Sum(x => x.Sum) }).ToListAsync();
+        var stock = await bq.GroupBy(x => new { x.BranchCode, x.GoodCode, x.OrgCode })
+            .Select(g => new { g.Key.BranchCode, g.Key.GoodCode, g.Key.OrgCode, Qty = g.Sum(x => x.Qty), Sum = g.Sum(x => x.Qty * x.SalePrice) }).ToListAsync();
+        // поставщик товара в аптеке: из остатка, иначе из последнего прихода
+        var lastOrg = (await mq.Where(x => x.Kind == "PRIHOD" && x.OrgCode != null).Select(x => new { x.BranchCode, x.GoodCode, x.OrgCode, x.Date }).ToListAsync())
+            .GroupBy(x => (x.BranchCode, x.GoodCode)).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Date).First().OrgCode!);
+
+        var keys = moves.Select(x => (x.BranchCode, x.GoodCode)).Union(stock.Select(x => (x.BranchCode, x.GoodCode))).Distinct();
+        var rows = new List<TabRow>();
+        foreach (var (b, g) in keys)
+        {
+            var inn = moves.FirstOrDefault(x => x.Kind == "PRIHOD" && x.BranchCode == b && x.GoodCode == g);
+            var sale = moves.FirstOrDefault(x => x.Kind == "RASHOD" && x.BranchCode == b && x.GoodCode == g);
+            var st = stock.Where(x => x.BranchCode == b && x.GoodCode == g).ToList();
+            var org = st.FirstOrDefault(x => x.OrgCode != null)?.OrgCode ?? lastOrg.GetValueOrDefault((b, g));
+            var gi = gInfo.GetValueOrDefault(g);
+            rows.Add(new TabRow(b, orgs.GetValueOrDefault(b) ?? b, gi?.Name ?? g,
+                gi?.ProducerCode != null && prod.TryGetValue(gi.ProducerCode, out var pn) ? pn : "",
+                org != null && orgs.TryGetValue(org, out var on) ? on : "",
+                inn?.Qty ?? 0, inn?.Sum ?? 0, sale?.Qty ?? 0, sale?.Sum ?? 0, st.Sum(x => x.Qty), st.Sum(x => x.Sum)));
+        }
+        return rows.OrderBy(x => int.TryParse(x.BranchCode, out var n) ? n : int.MaxValue).ThenBy(x => x.Branch).ThenBy(x => x.Good).ToList();
     }
 
     public record IzlishRow(string Good, string Branch, decimal Qty, decimal Cost, DateOnly? Expiry, string? TargetBranch, decimal TargetSold);

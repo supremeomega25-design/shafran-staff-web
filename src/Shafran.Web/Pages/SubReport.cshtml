@@ -1,31 +1,41 @@
 @page "/subreport.php"
 @model SubReportModel
-@{ ViewData["Title"] = "Podotchet"; }
-<form method="post" class="form">
-    <input type="date" name="filtr_date1" value="@D(Model.D1)" />
-    <input type="date" name="filtr_date2" value="@D(Model.D2)" />
-    <input type="submit" value="Filtrlash" />
-    <a class="btn" href="/subreport_new.php">+ Berish / Qaytarish</a>
-</form>
-<table class="grid">
-    <thead><tr><th>Организация</th><th>Berildi</th><th>Qaytarildi</th><th>Сумма</th></tr></thead>
-    <tbody>
-    @foreach (var r in Model.Rows)
-    {
-        <tr><td><a href="/subreport.php?filtr_date1=@D(Model.D1)&filtr_date2=@D(Model.D2)&org=@r.OrgId">@r.Org</a></td>
-            <td class="num">@Sum(r.Given)</td><td class="num">@Sum(r.Returned)</td><td class="num"><b>@Sum(r.Rest)</b></td></tr>
-    }
-    </tbody>
-    <tfoot><tr><td><b>Итого</b></td><td class="num">@Sum(Model.Rows.Sum(x => x.Given))</td><td class="num">@Sum(Model.Rows.Sum(x => x.Returned))</td><td class="num"><b>@Sum(Model.Rows.Sum(x => x.Rest))</b></td></tr></tfoot>
-</table>
-@if (Model.Items.Count > 0)
-{
-    <h4>@Model.Rows.FirstOrDefault(x => x.OrgId == Model.Org)?.Org</h4>
-    <table class="grid">
-        <tr><th>Sana</th><th>Turi</th><th>Сумма</th><th>Izoh</th><th>Muallif</th></tr>
-        @foreach (var i in Model.Items)
-        {
-            <tr><td>@D(i.Date)</td><td>@(i.Type == 1 ? "Berish" : "Qaytarish")</td><td class="num">@Sum(i.Amount)</td><td>@i.Comment</td><td>@i.Author?.FullName</td></tr>
-        }
-    </table>
+@{
+    ViewData["Title"] = "Dashboard";
+    string M(decimal v) => v.ToString("#,0.##", System.Globalization.CultureInfo.InvariantCulture);
+    string S(string col) => $"/subreport.php?sort={col}&filtr_date1={D(Model.D1)}&filtr_date2={D(Model.D2)}";
 }
+@* разметка как в оригинале (subreport.php) *@
+<a href="/subreport_new.php"><font color="black"> [Yangi] </font></a><h2> Podotchet </h2><br>
+<small><table class="table_blur"><tr><th> Организация </th><th> Сумма </th></tr>
+@foreach (var r in Model.Rows) { <tr><td> @r.Org </td> <td align="right"> @M(r.Rest) </td></tr> }
+<tr><td><b> Общая сумма: </b></td> <td align="right"><b> @M(Model.Rows.Sum(x => x.Rest)) </b></td></tr></table></small><br><br><hr style="width:100%">
+<form enctype="multipart/form-data" name="filtr" method="post" action="/subreport.php" asp-antiforgery="true">
+    <input type="date" name="filtr_date1" value="@D(Model.D1)">
+    <input type="date" name="filtr_date2" value="@D(Model.D2)">
+    <input type="submit" value="Filtrlash">
+    <br>
+</form>
+<br><small><table class="table_blur"><tr>
+    <th> <a href="@S("id")"> ID </a></th>
+    <th> <a href="@S("date")"> Дата </a></th>
+    <th> <a href="@S("type")"> Операция </a></th>
+    <th> <a href="@S("org_id")"> Куда-организация </a></th>
+    <th> Сумма </th>
+    <th> Комментарии </th>
+    <th> <a href="@S("author_id")"> Автор </a></th>
+    <th> <a href="@S("author")"> </a></th>
+</tr>
+@foreach (var i in Model.Items)
+{
+    <tr>
+        <td nowrap> @i.Id </td>
+        <td> @D(i.Date) </td>
+        <td> @(i.Type == 1 ? "Расход" : "Приход") </td>
+        <td> @i.Org?.Name </td>
+        <td align="right"><font color="@(i.Type == 1 ? "red" : "black")"> @M(i.Amount) </font></td>
+        <td> @i.Comment </td>
+        <td> @i.Author?.FullName </td><td> </td>
+    </tr>
+}
+</table></small>

@@ -1,19 +1,54 @@
 @page "/viola.php"
 @model ViolaModel
-@{ ViewData["Title"] = U.T("Qoidabuzarliklar"); }
-<h3>@U.T("Qoidabuzarliklar") @if (U.IsManager) { <a class="btn" href="/viola_new.php">+ @U.T("Qo'shish")</a> }</h3>
-<form method="post" enctype="multipart/form-data" class="form">
-    <partial name="_StaffFilter" model="(Model.F, Model.StaffList, Model.Branches)" />
-    <input type="date" name="filtr_date1" value="@D(Model.F.D1)" />
-    <input type="date" name="filtr_date2" value="@D(Model.F.D2)" />
-    <input type="submit" value="@U.T("Filtr")" />
-</form>
-<table class="grid sortable">
-    <thead><tr><th>@U.T("Sana")</th><th>@U.T("Xodim")</th><th>@U.T("Filial")</th><th>@U.T("Matn")</th><th>@U.T("Muallif")</th></tr></thead>
-    <tbody>
-    @foreach (var v in Model.Rows)
+@{
+    ViewData["Title"] = "Dashboard";
+    // подтверждение участника: есть — галочка check.png; ждёт этого пользователя — кнопка «✓»
+    async Task Ok(Violation v, string who, bool done, bool mine)
     {
-        <tr><td>@D(v.Date)</td><td>@v.Violator?.FullName</td><td>@v.Violator?.Branch?.Name</td><td>@v.Text</td><td>@v.Author?.FullName</td></tr>
+        await Task.CompletedTask;
+        if (done) { <img src="/img/check.png" width="15"> }
+        else if (mine)
+        {
+            <form method="post" action="/viola.php?handler=ok" asp-antiforgery="true" style="display:inline"><input type="hidden" name="id" value="@v.Id"><input type="hidden" name="who" value="@who"><input type="hidden" name="back" value="@(Request.Path + Request.QueryString)"><button title="Tasdiqlash" style="background:none;border:0;color:green;cursor:pointer;padding:0">✓</button></form>
+        }
     }
-    </tbody>
-</table>
+    var back = Request.Path + Request.QueryString;
+    string Nm(int? id) => id is int i ? Model.Names.GetValueOrDefault(i, "") : "";
+    var me = U.Me!.Id;
+}
+@* разметка как в оригинале (viola.php): ссылка, фильтр, карточки нарушений *@
+<br><a href="/viola_new.php"> Yangi qoida buzishni qo'shish </a> <br><br>
+<form enctype="multipart/form-data" name="filtr" method="post" action="/viola.php" asp-antiforgery="true">
+    <partial name="_StaffFilter" model="(Model.F, Model.StaffList, Model.Branches)" />
+    <input type="date" name="filtr_date1" value="@D(Model.F.D1)">
+    <input type="date" name="filtr_date2" value="@D(Model.F.D2)">
+    <input type="submit" value="Filtrlash">
+</form><br>
+@foreach (var v in Model.Rows)
+{
+    <table class="table_price" width="100%">
+        <caption> @v.Text <small><small>(id: @v.Id)</small></small></caption>
+        <tr>
+            <td align="left"> Sana: @D(v.Date) <br>
+                Qoida buzarchi: @v.Violator?.FullName @{ await Ok(v, "violator", v.ViolatorOkAt != null, v.ViolatorId == me); } <br>
+                Zaveduyushiy: (@Nm(v.HeadId)) @Nm(v.HeadOkById) @{ await Ok(v, "head", v.HeadOkAt != null, v.HeadId == me); } <br> </td>
+            <td align="left"> Muallif: @v.Author?.FullName <br>
+                Kurator: @Nm(v.CuratorId) @{ await Ok(v, "curator", v.CuratorOkAt != null, v.CuratorId == me); } <br>
+                Administratsiya: @Nm(v.AdminId) @{ await Ok(v, "admin", v.AdminOkAt != null, v.AdminId == me || (v.AdminId == null && U.IsAdmin)); } <br> </td>
+        </tr>
+        <tr>
+            <td colspan="2"> <b> Tushuntirish:</b> @v.Explanation <br>
+                <b> Xulosa:</b> <font color="red"><b> @v.Conclusion </b></font> <br>
+                <b> Jarima: <font color="red"> @(v.Fine == 0 ? "" : v.Fine.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)) </font></b> <br>
+                @if (v.ViolatorId == me && string.IsNullOrEmpty(v.Explanation))
+                {
+                    <form method="post" action="/viola.php?handler=text" asp-antiforgery="true"><input type="hidden" name="id" value="@v.Id"><input type="hidden" name="back" value="@back"><input type="text" name="expl" size="60" placeholder="Tushuntirish"> <input type="submit" value="Junatish"></form>
+                }
+                @if (U.IsAdmin || v.AdminId == me)
+                {
+                    <form method="post" action="/viola.php?handler=text" asp-antiforgery="true"><input type="hidden" name="id" value="@v.Id"><input type="hidden" name="back" value="@back"><input type="text" name="concl" value="@v.Conclusion" size="40" placeholder="Xulosa"> <input type="number" name="fine" value="@v.Fine.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" style="width:110px"> <input type="submit" value="Junatish"></form>
+                }
+            </td>
+        </tr>
+    </table> <br>
+}

@@ -33,7 +33,7 @@ public abstract class SalesPage(AppDb db, UserCtx u) : AppPage(db, u)
 
     protected List<SalesRow> Sort(List<SalesRow> rows) => SortMode switch
     {
-        "name" => rows.OrderBy(x => x.Name).ToList(),
+        "name" or "staff_name" => rows.OrderBy(x => x.Name.Trim(), StringComparer.Ordinal).ToList(),
         "profit" => rows.OrderByDescending(x => x.Profit).ToList(),
         _ => rows.OrderByDescending(x => x.Sale).ToList()
     };
@@ -43,8 +43,8 @@ public abstract class SalesPage(AppDb db, UserCtx u) : AppPage(db, u)
 /// POST {fileToUpload} — загрузка SALE.XML (уровень ≤ 2 или Extra = 66), как на оригинале.
 public class SalesModel(AppDb db, UserCtx u, Reports r, XmlImporter imp, ILogger<SalesModel> log) : SalesPage(db, u)
 {
-    public List<SalesRow> Rows { get; set; } = new();
-    public List<SalesRow> Day { get; set; } = new();
+    /// как в оригинале: таблица на каждый день месяца последней загрузки SALE (новые дни сверху)
+    public List<(DateOnly day, List<SalesRow> rows)> Days { get; set; } = new();
     public DateOnly? LastDay { get; set; }
     [TempData] public string? Msg { get; set; }
 
@@ -54,9 +54,7 @@ public class SalesModel(AppDb db, UserCtx u, Reports r, XmlImporter imp, ILogger
         LastDay = await r.LastSaleDayAsync();
         var last = LastDay ?? Clock.Today;
         var (a, b) = Period(d1 ?? new DateOnly(last.Year, last.Month, 1), d2 ?? last);
-        Rows = await r.ByBranchAsync(a, b);
-        if (d1 == null && d2 == null && LastDay != null)
-            Day = await r.ByBranchAsync(last.ToDateTime(TimeOnly.MinValue), last.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        Days = await r.ByBranchDailyAsync(a, b);
         return Page();
     }
 
@@ -89,51 +87,46 @@ public class SalesByStaffMonthModel(AppDb db, UserCtx u, Reports r) : SalesPage(
     }
 }
 
-/// sales_by_staff.php — сотрудник × день, ?sort_mode=
+/// sales_by_staff.php — как в оригинале: таблица на каждый день месяца (новые сверху), ?sort_mode=staff_name|sum_staff
 public class SalesByStaffModel(AppDb db, UserCtx u, Reports r) : SalesPage(db, u)
 {
-    public List<DateOnly> Days { get; set; } = new();
-    public List<(string name, Dictionary<DateOnly, (decimal sale, decimal profit)> cells, decimal total, decimal profit)> Rows { get; set; } = new();
+    public List<(DateOnly day, List<SalesRow> rows)> Days { get; set; } = new();
     public async Task<IActionResult> OnGetAsync(string? sort_mode, DateOnly? d1, DateOnly? d2)
     {
         if (!await RestrictAsync(r)) return Denied();
         SortMode = sort_mode;
-        // как на оригинале: по умолчанию — последний загруженный день
         var last = await r.LastSaleDayAsync() ?? Clock.Today;
-        var (a, b) = Period(d1 ?? last, d2 ?? last);
-        (Days, Rows) = await r.ByStaffDailyAsync(a, b);
-        Rows = sort_mode switch
-        {
-            "name" => Rows.OrderBy(x => x.name).ToList(),
-            "profit" => Rows.OrderByDescending(x => x.profit).ToList(),
-            _ => Rows
-        };
+        var (a, b) = Period(d1 ?? new DateOnly(last.Year, last.Month, 1), d2 ?? last);
+        Days = (await r.ByStaffEachDayAsync(a, b)).Select(x => (x.day, Sort(x.rows))).ToList();
         return Page();
     }
 }
 
-/// sales_monthly.php — последние 12 месяцев (Google Charts), ?sort_mode=sale|profit
+/// sales_monthly.php — как в оригинале: последние 12 месяцев (новые слева), «Yillik», ?sort_mode=agoN — по месяцу N назад;
+/// графики: линия итогов по месяцам (без текущего) и столбцы «Yillik» по аптекам.
 public class SalesMonthlyModel(AppDb db, UserCtx u, Reports r) : SalesPage(db, u)
 {
+    /// месяцы: [0] — текущий, [11] — 11 месяцев назад
     public List<DateOnly> Months { get; set; } = new();
-    public List<(string name, decimal[] sale, decimal[] profit)> Rows { get; set; } = new();
-    public string ChartJson { get; set; } = "{}";
+    public List<(string name, decimal[] sale)> Rows { get; set; } = new();
+    public string LineJson { get; set; } = "[]";
+    public string BarJson { get; set; } = "[]";
+
     public async Task<IActionResult> OnGetAsync(string? sort_mode)
     {
         if (!await RestrictAsync(r)) return Denied();
         SortMode = sort_mode;
-        (Months, Rows) = await r.MonthlyAsync(Clock.Today);
-        if (sort_mode == "profit") Rows = Rows.OrderByDescending(x => x.profit.Sum()).ToList();
-        var header = new List<object> { "Oy" };
-        header.AddRange(Rows.Select(x => (object)x.name));
-        var rows = Months.Select((m, i) =>
-        {
-            var row = new List<object> { m.ToString("MM.yyyy") };
-            row.AddRange(Rows.Select(x => (object)(sort_mode == "profit" ? x.profit[i] : x.sale[i])));
-            return row;
-        }).ToList();
-        ChartJson = System.Text.Json.JsonSerializer.Serialize(new { header, rows })
-            .Replace("</", "<\\/"); // защита от </script>
+        var (months, rows) = await r.MonthlyAsync(Clock.Today);   // по возрастанию
+        Months = Enumerable.Reverse(months).ToList();
+        Rows = rows.Select(x => (x.name, Enumerable.Reverse(x.sale).ToArray())).ToList();
+        if (sort_mode != null && sort_mode.StartsWith("ago") && int.TryParse(sort_mode[3..], out var k) && k is >= 0 and < 12)
+            Rows = Rows.OrderByDescending(x => x.sale[k]).ToList();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        // линия: месяцы от старого к новому, без текущего (как в оригинале)
+        LineJson = "[" + string.Join(", ", Enumerable.Range(1, 11).Reverse().Select(i =>
+            $"['{Months[i].ToString("MMM yyyy", inv)}', {Rows.Sum(x => x.sale[i]).ToString("0.##", inv)}]")) + "]";
+        BarJson = "[" + string.Join(", ", Rows.Select(x =>
+            $"[{System.Text.Json.JsonSerializer.Serialize(x.name.Replace("\"", ""))}, {x.sale.Sum().ToString("0.##", inv)}]")) + "]";
         return Page();
     }
 }

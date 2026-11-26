@@ -1,23 +1,14 @@
 @page "/client_dwl_status.php"
 @model ClientDwlStatusModel
-@{ ViewData["Title"] = U.T("Yuklash holati"); }
-<h3>@U.T("Yuklash holati")</h3>
-<table class="grid">
-    <thead><tr><th>@U.T("Fayl")</th><th>@U.T("Sana")</th><th>@U.T("Qator")</th></tr></thead>
-    <tbody>
-    @foreach (var l in Model.Last)
+@{ ViewData["Title"] = "Dashboard"; string F(string t) => t.Contains('.') ? t : t.ToUpperInvariant() + ".XML"; }
+@* разметка как в оригинале (client_dwl_status.php): последняя загрузка каждого файла *@
+<br><br><table class="table_price">
+    <caption>
+        <small><small><font color="orange"> Avtomatik yuklash holati </font></small></small>
+    </caption>
+    <tr> <th>Fayl</th> <th>Sana</th> <th>Qator</th> </tr>
+    @foreach (var l in Model.Last.OrderBy(x => F(x.FileType), StringComparer.Ordinal))
     {
-        <tr class="@(l.Error != null ? "red" : "")"><td>@l.FileType</td><td>@Dt(l.CreatedAt)</td><td>@(l.Error ?? l.Rows.ToString())</td></tr>
+        <tr> <td>@F(l.FileType)</td> <td>@l.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</td> <td>@if (l.Error != null) { <font color="red">@l.Error</font> } else { @l.Rows }</td> </tr>
     }
-    </tbody>
-</table>
-<h4>@U.T("Hammasi")</h4>
-<table class="grid">
-    <thead><tr><th>@U.T("Fayl")</th><th>@U.T("Sana")</th><th>@U.T("Qator")</th></tr></thead>
-    <tbody>
-    @foreach (var l in Model.History)
-    {
-        <tr class="@(l.Error != null ? "red" : "")"><td>@l.FileType</td><td>@Dt(l.CreatedAt)</td><td>@(l.Error ?? l.Rows.ToString())</td></tr>
-    }
-    </tbody>
-</table>
+</table><br><br>

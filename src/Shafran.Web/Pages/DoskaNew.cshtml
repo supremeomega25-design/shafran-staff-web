@@ -1,46 +1,20 @@
 @page "/doska_new.php"
 @model DoskaNewModel
-@{ ViewData["Title"] = U.T("Kiritish"); }
-<h3>@U.T("Kiritish")</h3>
-@if (Model.Error != null) { <p class="err">@Model.Error</p> }
-<form method="post" enctype="multipart/form-data" class="form">
-    <table class="form-table">
-        <tr><td>@U.T("Ijrochi")</td><td>
-            <select name="perfomer_id" required>
-                <option value="">—</option>
-                @foreach (var s in Model.StaffList) { <option value="@s.Id">@s.FullName</option> }
-            </select>
-        </td></tr>
-        <tr><td>@U.T("Muddat")</td><td><input type="date" name="deadline" value="@D(Clock.Today.AddDays(3))" required /></td></tr>
-        <tr><td>@U.T("Matn")</td><td><textarea name="text" rows="6" cols="60" required>@Model.Text</textarea></td></tr>
-        <tr><td>@U.T("Ustuvorlik")</td><td>
-            <select name="prioritet">
-                <option value="1">@U.T("Yuqori")</option>
-                <option value="2" selected>@U.T("O'rta")</option>
-                <option value="3">@U.T("Past")</option>
-            </select>
-        </td></tr>
-        <tr><td>@U.T("Kategoriya")</td><td>
-            <select name="cat">
-                <option value="1" selected="@(Model.Cat == 1)">@U.T("Ofis")</option>
-                <option value="2" selected="@(Model.Cat == 2)">@U.T("Dorixona")</option>
-            </select>
-        </td></tr>
-        <tr><td>@U.T("Auditor")</td><td>
-            <select name="auditor_id">
-                <option value="">@U.Me!.FullName</option>
-                @foreach (var s in Model.StaffList) { <option value="@s.Id">@s.FullName</option> }
-            </select>
-        </td></tr>
-        <tr><td>@U.T("Loyiha")</td><td>
-            <select name="project_id">
-                <option value="">—</option>
-                @foreach (var p in Model.ProjectList) { <option value="@p.Id">@p.Name</option> }
-            </select>
-        </td></tr>
-        <tr><td>@U.T("Fayl")</td><td><input type="file" name="fileToUpload" /></td></tr>
-    </table>
-    <input type="hidden" name="created" value="@D(Clock.Today)" />
-    <input type="hidden" name="zayavka_id" value="@Model.ZayavkaId" />
-    <input type="submit" value="@U.T("Saqlash")" />
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале (doska_new.php) *@
+<br><br><b><p>@U.T("Xizmat yozuvini kiriting")</p></b><br>
+@if (Model.Error != null) { <p><font color="red">@Model.Error</font></p> }
+<form enctype="multipart/form-data" name="new_doska" method="post" action="/doska_new.php" asp-antiforgery="true"><table border="0">
+<tr><td>@U.T("Ijrochi") </td><td>
+    <select name="perfomer_id" size="1" required>
+        <option></option>
+        @foreach (var s in Model.StaffList) { <option value="@s.Id">@s.FullName</option> }
+    </select>
+</td></tr>
+<tr><td>@U.T("Ijro muddati") </td><td> <input name="deadline" type="date" required></td></tr>
+<tr><td>@U.T("Matn") </td> <td><textarea name="text" required>@Model.Text</textarea></td></tr>
+<input type="hidden" name="created" value="@D(Clock.Today)">
+@if (Model.ZayavkaId != null) { <input type="hidden" name="zayavka_id" value="@Model.ZayavkaId"> }
+<tr><td>@U.T("Ustuvorlik") </td><td><select name="prioritet" size="1" required><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></td></tr>
+</table><br><input type="submit" value="Junatish">
 </form>

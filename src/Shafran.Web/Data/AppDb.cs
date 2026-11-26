@@ -54,6 +54,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 
         b.Entity<Violation>().HasOne(x => x.Violator).WithMany().HasForeignKey(x => x.ViolatorId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Violation>().HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Violation>().Property(x => x.Fine).HasPrecision(18, 2);
 
         b.Entity<InboundRequest>().HasIndex(x => x.ReceivedAt);
         b.Entity<FinOrder>().Property(x => x.Amount).HasPrecision(18, 2);
@@ -120,7 +121,32 @@ public static class Seed
         // Новые необязательные колонки — добавляем к существующей базе без пересоздания (перенесённые данные сохраняются)
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE \"Tasks\" ADD COLUMN IF NOT EXISTS \"AuthorConfirmedAt\" timestamp without time zone NULL;" +
-            "ALTER TABLE \"Tasks\" ADD COLUMN IF NOT EXISTS \"AcceptedAt\" timestamp without time zone NULL;");
+            "ALTER TABLE \"Tasks\" ADD COLUMN IF NOT EXISTS \"AcceptedAt\" timestamp without time zone NULL;" +
+            "ALTER TABLE \"Announcements\" ADD COLUMN IF NOT EXISTS \"TextRu\" text NULL;" +
+            "ALTER TABLE \"Announcements\" ADD COLUMN IF NOT EXISTS \"TextUz\" text NULL;" +
+            "ALTER TABLE \"CashPlaces\" ADD COLUMN IF NOT EXISTS \"Code\" character varying(30) NULL;" +
+            "ALTER TABLE \"CashPlaces\" ADD COLUMN IF NOT EXISTS \"UpdatedById\" integer NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"ViolatorOkAt\" timestamp without time zone NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"HeadId\" integer NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"HeadOkById\" integer NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"HeadOkAt\" timestamp without time zone NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"CuratorId\" integer NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"CuratorOkAt\" timestamp without time zone NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"AdminId\" integer NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"AdminOkAt\" timestamp without time zone NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"Explanation\" text NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"Conclusion\" text NULL;" +
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"Fine\" numeric(18,2) NOT NULL DEFAULT 0;");
+        // Разовая правка: раньше мигратор записывал Podotchet наоборот («Расход» как Qaytarish). Меняем тип у перенесённых записей
+        // (у них CreatedAt = дата операции 00:00); записи, созданные на нашем сайте (CreatedAt = время создания), не трогаем.
+        if (!await db.Meta.AnyAsync(x => x.Key == "fix_subreport_types"))
+        {
+            var n = await db.Database.ExecuteSqlRawAsync(
+                "UPDATE \"SubReports\" SET \"Type\" = 3 - \"Type\" WHERE \"Type\" IN (1, 2) AND \"CreatedAt\" = \"Date\"::timestamp");
+            db.Meta.Add(new AppMeta { Key = "fix_subreport_types", Value = n.ToString() });
+            await db.SaveChangesAsync();
+            log.LogWarning("Podotchet: у {N} перенесённых записей исправлен тип (Расход = Berish)", n);
+        }
         if (!await db.Meta.AnyAsync(x => x.Key == "schema"))
         {
             db.Meta.Add(new AppMeta { Key = "schema", Value = SchemaVersion });
@@ -232,6 +258,17 @@ public static class Seed
             db.Staff.Add(admin);
             await db.SaveChangesAsync();
         }
+
+        // 495 VITAMINFINAL — служебная учётная запись оригинала (филиал КЛИЕНТ, уровень 99, без пароля):
+        // в users.php её нет, но она есть в списках сотрудников (фильтры, исполнители). Добавляем, если её не перенесли.
+        if (await db.Staff.AnyAsync(x => x.Id != 0) && !await db.Staff.AnyAsync(x => x.Id == 495)
+            && await db.Branches.AnyAsync(x => x.Id == 19))
+        {
+            db.Staff.Add(new Staff { Id = 495, FullName = "VITAMINFINAL", Login = "vitaminfinal", BranchId = 19, Access = (AccessLevel)99 });
+            await db.SaveChangesAsync();
+        }
+        // «СКЛАД» создавался нашей загрузкой ORG.XML как филиал — у оригинала такого филиала нет (СКЛАД — организация в ORG)
+        await db.Database.ExecuteSqlRawAsync("UPDATE \"Branches\" SET \"IsActive\" = false WHERE \"Name\" = 'СКЛАД' AND \"Id\" > 24");
 
         foreach (var scope in new[] { "doska", "client" })
             if (!await db.Announcements.AnyAsync(x => x.Scope == scope))

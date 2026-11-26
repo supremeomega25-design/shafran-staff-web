@@ -1,24 +1,22 @@
 @page "/client_list.php"
 @model ClientListModel
-@{ ViewData["Title"] = U.T("Mijozlar"); var L = Model.Lists; int n = L.Count == 0 ? 0 : L.Values.Max(x => x.Count); }
-@if (U.IsManager)
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале (client_list.php) *@
+<br><br>
+@foreach (var c in Model.Clients)
 {
-    <form method="post" class="form">
-        Mijoz: <select name="admin_view_client" onchange="this.form.submit()"><option value="NOT"></option>
-            @foreach (var c in Model.Clients) { <option value="@c.Id" selected="@(c.Id == Model.Client?.Id)">@c.FullName</option> }</select>
-        <input type="submit" value="OK" />
-    </form>
-}
-@if (Model.Client != null)
-{
-    <h3>@Model.Client.FullName</h3>
-    <table class="grid">
-        <thead><tr><th>@U.T("Mahsulotlar bo'yicha")</th><th>@U.T("Ishlab chiqaruvchilar bo'yicha")</th><th>@U.T("Ta'minotchilar bo'yicha")</th></tr></thead>
-        <tbody>
-        @for (var i = 0; i < n; i++)
+    var l = Model.Lists.GetValueOrDefault(c.Id);
+    <table class="table_price" width="1100px"><caption> @c.FullName <small>@if (!string.IsNullOrWhiteSpace(c.Phone)) { <text> &nbsp;&nbsp;&nbsp; </text><font color="#ccbf9d"> <img src="/img/phone.png" width="17"> <a href="tel:@c.Phone">@c.Phone </a></font> }</small></caption>
+        <tr>
+            <th> @U.T("Mahsulotlar bo'yicha") </th>
+            <th> @U.T("Ishlab chiqaruvchilar bo'yicha") </th>
+            <th> @U.T("Ta'minotchilar bo'yicha") </th>
+        </tr>
+        @if (l != null)
         {
-            <tr>@foreach (var k in ClientCtx.Types) { <td>@(i < L[k].Count ? L[k][i] : "-")</td> }</tr>
+            foreach (var x in l["good"]) { <tr><td align="left"> @x </td><td> - </td><td> - </td></tr> }
+            foreach (var x in l["producer"]) { <tr><td> - </td><td align="left"> @x </td><td> - </td></tr> }
+            foreach (var x in l["org"]) { <tr><td> - </td><td> - </td><td align="left"> @x </td></tr> }
         }
-        </tbody>
-    </table>
+    </table> <br><br><br>
 }

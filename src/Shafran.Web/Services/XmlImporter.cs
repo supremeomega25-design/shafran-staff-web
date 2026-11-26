@@ -196,9 +196,11 @@ public class XmlImporter(AppDb db, IConfiguration cfg, ILogger<XmlImporter> log)
             if (match != null) { match.Code = code; log.LogInformation("Филиал «{Branch}» привязан к коду ORG {Code} («{Org}»)", match.Name, code, name.Trim()); }
             else
             {
-                log.LogInformation("Создан филиал «{Org}» для кода ORG {Code}", name.Trim(), code);
+                // как в оригинале: новые филиалы из выгрузки не появляются в filials.php и фильтрах — создаём неактивным
+                // (нужен только для привязки кода в отчётах); включить можно в filials.php
+                log.LogInformation("Создан неактивный филиал «{Org}» для кода ORG {Code}", name.Trim(), code);
                 var nextId = branches.Count == 0 ? 1 : branches.Max(b => b.Id) + 1;
-                match = new Branch { Id = nextId, Name = name.Trim(), Code = code };
+                match = new Branch { Id = nextId, Name = name.Trim(), Code = code, IsActive = false };
                 db.Branches.Add(match);
                 branches.Add(match);
             }

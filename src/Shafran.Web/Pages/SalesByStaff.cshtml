@@ -1,22 +1,19 @@
 @page "/sales_by_staff.php"
 @model SalesByStaffModel
-@{ ViewData["Title"] = U.T("Xodimlar bo'yicha (kunlaro)"); int i = 0; }
-<h3>@U.T("Xodimlar bo'yicha (kunlaro)") <small>@D(Model.From) — @D(Model.To)</small></h3>
-<div class="scroll-x">
-<table class="grid small">
-    <thead><tr><th></th>
-        <th><a href="?sort_mode=name">@U.T("Xodim")</a></th>
-        @foreach (var d in Model.Days) { <th>@d.ToString("dd.MM")</th> }
-        <th><a href="?sort_mode=sale">@U.T("Savdo")</a></th>
-        <th><a href="?sort_mode=profit">@U.T("Foyda")</a></th></tr></thead>
-    <tbody>
-    @foreach (var r in Model.Rows)
-    {
-        i++;
-        <tr><td>@i</td><td class="nowrap">@r.name</td>
-            @foreach (var d in Model.Days) { <td class="num">@(r.cells.TryGetValue(d, out var c) ? Money(c.sale) : "")</td> }
-            <td class="num"><b>@Money(r.total)</b></td><td class="num">@Money(r.profit)</td></tr>
-    }
-    </tbody>
-</table>
-</div>
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале (sales_by_staff.php): таблица на каждый день *@
+<h2> @U.T("Xodimlar bo'yicha kunlaro savdo") </h2>
+@foreach (var (day, rows) in Model.Days)
+{
+    var i = 0;
+    <table class="table_price" width="100%">
+        <caption> @day.ToString("dd.MM.yyyy") </caption>
+        <tr> <td> </td> <td><b><a href="/sales_by_staff.php?sort_mode=staff_name"> @U.T("Xodim") </a></b></td> <td align="right"><b> <a href="/sales_by_staff.php?sort_mode=sum_staff"> @U.T("Savdo") </a></b></td><td align="right"><b> @U.T("Foyda") </b></td><td> </td> </tr>
+        @foreach (var r in rows)
+        {
+            i++;
+            <tr> <td> @i </td> <td> @r.Name </td> <td align="right"> @Ru2(r.Sale) </td><td align="right"> @Ru2(r.Profit) </td><td> </td> </tr>
+        }
+        <tr> <td> </td> <td> <b>@U.T("Jami")</b> </td> <td align="right" nowrap> <b>@Ru2(rows.Sum(x => x.Sale))</b> </td><td align="right" nowrap> <b>@Ru2(rows.Sum(x => x.Profit))</b> </td><td> </td> </tr>
+    </table><br>
+}

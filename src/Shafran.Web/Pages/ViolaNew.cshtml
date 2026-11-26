@@ -1,13 +1,12 @@
 @page "/viola_new.php"
 @model ViolaNewModel
-@{ ViewData["Title"] = U.T("Qoidabuzarliklar"); }
-<h3>@U.T("Qoidabuzarliklar") — @U.T("Qo'shish")</h3>
-<form method="post" enctype="multipart/form-data" class="form">
-    <table class="form-table">
-        <tr><td>@U.T("Xodim")</td><td><select name="violator_id" required><option value="">—</option>@foreach (var s in Model.StaffList) { <option value="@s.Id" selected="@(s.Id == Model.ViolatorId)">@s.FullName</option> }</select></td></tr>
-        <tr><td>@U.T("Sana")</td><td><input type="date" name="date" value="@D(Clock.Today)" required /></td></tr>
-        <tr><td>@U.T("Matn")</td><td><textarea name="text" rows="4" cols="60" required></textarea></td></tr>
-    </table>
-    <input type="hidden" name="author_id" value="@U.Me!.Id" />
-    <input type="submit" value="@U.T("Saqlash")" />
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале (viola_new.php) *@
+<br><br><b><p>Yangi ma'lumotni kiriting</p></b><br>
+<form enctype="multipart/form-data" name="new_viola" method="post" action="/viola_new.php" asp-antiforgery="true"><table border="0">
+<tr><td>Qoida buzarchi </td><td> <select name="violator_id" size="1" required><option></option>@foreach (var s in Model.StaffList) { <option value="@s.Id" selected="@(s.Id == Model.ViolatorId)">@s.FullName</option> }</select> </td></tr>
+<tr><td>Sana </td><td> <input name="date" type="date" value="@D(Clock.Today)" required></td></tr>
+<tr><td>@U.T("Matn") </td><td> <textarea name="text" required></textarea></td></tr>
+<input type="hidden" name="author_id" value="@U.Me!.Id">
+</table><br><input type="submit" value="Junatish">
 </form>

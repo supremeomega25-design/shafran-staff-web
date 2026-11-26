@@ -45,10 +45,26 @@ public class FinNewModel(AppDb db, UserCtx u) : AppPage(db, u)
         Articles = await Db.FinArticles.AsNoTracking().OrderBy(x => x.Id).ToListAsync();
     }
 
-    public async Task<IActionResult> OnGetAsync(int? id_zav, decimal? summa_zay)
+    /// Шаблоны оригинала fin_new.php?template=N: (документ, откуда-счёт, откуда-орг., куда-счёт, куда-орг., валюта, статья)
+    public static readonly (int N, string Title, int Doc, int From, int? FromOrg, int To, int? ToOrg, int Cur, int? Art)[] Templates =
+    {
+        (1, "Расчет с поставщиком", 4, 2001, 1, 6003, null, 1, 23),
+        (2, "Зарплата", 20, 2001, 1, 6010, null, 1, 11),
+        (3, "Личный счет", 23, 2001, 1, 7001, null, 1, 39),
+        (4, "Расход", 26, 2001, 1, 9010, 1, 1, null),
+        (5, "Приход ОС", 11, 6020, 2147483647, 2001, 1, 1, 12),
+        (6, "Инкассация", 10, 2001, 1, 2021, null, 1, 32),
+    };
+
+    public async Task<IActionResult> OnGetAsync(int? id_zav, decimal? summa_zay, int? template)
     {
         if (!FinRefs.CanCreate(U)) return Denied();
         await LoadAsync();
+        if (Templates.FirstOrDefault(x => x.N == template) is { N: > 0 } tp)
+        {
+            F.document_id = tp.Doc; F.from_schet_id = tp.From; F.from_organ_id = tp.FromOrg;
+            F.to_schet_id = tp.To; F.to_organ_id = tp.ToOrg; F.valyuta_id = tp.Cur; F.statya_id = tp.Art;
+        }
         if (id_zav is int z && z > 0)
         {
             Zay = await Db.FinRequests.AsNoTracking().Include(x => x.Author).FirstOrDefaultAsync(x => x.Id == z);

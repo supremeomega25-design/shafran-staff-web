@@ -30,28 +30,46 @@ public static class ClientCtx
     /// Клиенты для выпадающего списка: у кого есть доступы или уровень Mijoz
     public static Task<List<Staff>> ClientsAsync(AppDb db) =>
         db.Staff.AsNoTracking()
-            .Where(s => s.Access == AccessLevel.Mijoz || db.ClientAccess.Any(a => a.StaffId == s.Id && a.Type != "upload"))
+            .Where(s => s.Access == AccessLevel.Mijoz)   // как в оригинале: в списках только клиенты (179)
             .OrderBy(s => s.FullName).ToListAsync();
 
     public static async Task<List<ClientAccess>> AccessAsync(AppDb db, int clientId) =>
         await db.ClientAccess.AsNoTracking().Where(x => x.StaffId == clientId && x.Type != "upload" && x.Code != null).ToListAsync();
 
+    /// Доступы всех клиентов сразу (client_list.php для менеджера): клиент → тип → строки «КОД : НАЗВАНИЕ»
+    public static async Task<Dictionary<int, Dictionary<string, List<string>>>> ListAllAsync(AppDb db, IEnumerable<int> clientIds)
+    {
+        var ids = clientIds.ToList();
+        var acc = await db.ClientAccess.AsNoTracking().Where(x => ids.Contains(x.StaffId) && x.Type != "upload" && x.Code != null).ToListAsync();
+        var names = await NamesAsync(db, acc);
+        return acc.GroupBy(a => a.StaffId).ToDictionary(g => g.Key, g => Format(g.ToList(), names));
+    }
+
     /// "344335 : НАЗВАНИЕ" — как выводит оригинал
     public static async Task<Dictionary<string, List<string>>> ListAsync(AppDb db, int clientId)
     {
         var acc = await AccessAsync(db, clientId);
-        var goodCodes = acc.Where(a => a.Type == "good").Select(a => a.Code!).ToList();
-        var prodCodes = acc.Where(a => a.Type == "producer").Select(a => a.Code!).ToList();
-        var orgCodes = acc.Where(a => a.Type is "org" or "supplier").Select(a => a.Code!).ToList();
-        var goods = await db.ImpGoods.AsNoTracking().Where(x => goodCodes.Contains(x.Code)).GroupBy(x => x.Code).Select(g => new { g.Key, N = g.Min(x => x.Name)! }).ToDictionaryAsync(x => x.Key, x => x.N);
-        var prods = await db.ImpProducers.AsNoTracking().Where(x => prodCodes.Contains(x.Code)).GroupBy(x => x.Code).Select(g => new { g.Key, N = g.Min(x => x.Name)! }).ToDictionaryAsync(x => x.Key, x => x.N);
-        var orgs = await db.ImpOrgs.AsNoTracking().Where(x => orgCodes.Contains(x.Code)).GroupBy(x => x.Code).Select(g => new { g.Key, N = g.Min(x => x.Name)! }).ToDictionaryAsync(x => x.Key, x => x.N);
-        string L(string c, Dictionary<string, string> d) => c + " : " + (d.TryGetValue(c, out var n) ? n : "");
+        return Format(acc, await NamesAsync(db, acc));
+    }
+
+    static string Kind(string type) => type is "org" or "supplier" ? "org" : type;
+
+    static async Task<Dictionary<string, Dictionary<string, string>>> NamesAsync(AppDb db, List<ClientAccess> acc)
+    {
+        List<string> C(string k) => acc.Where(a => Kind(a.Type) == k).Select(a => a.Code!).Distinct().ToList();
+        var goodCodes = C("good"); var prodCodes = C("producer"); var orgCodes = C("org");
         return new()
         {
-            ["good"] = goodCodes.Select(c => L(c, goods)).OrderBy(x => x[(x.IndexOf(':') + 1)..]).ToList(),
-            ["producer"] = prodCodes.Select(c => L(c, prods)).OrderBy(x => x[(x.IndexOf(':') + 1)..]).ToList(),
-            ["org"] = orgCodes.Select(c => L(c, orgs)).OrderBy(x => x[(x.IndexOf(':') + 1)..]).ToList(),
+            ["good"] = await db.ImpGoods.AsNoTracking().Where(x => goodCodes.Contains(x.Code)).GroupBy(x => x.Code).Select(g => new { g.Key, N = g.Min(x => x.Name)! }).ToDictionaryAsync(x => x.Key, x => x.N),
+            ["producer"] = await db.ImpProducers.AsNoTracking().Where(x => prodCodes.Contains(x.Code)).GroupBy(x => x.Code).Select(g => new { g.Key, N = g.Min(x => x.Name)! }).ToDictionaryAsync(x => x.Key, x => x.N),
+            ["org"] = await db.ImpOrgs.AsNoTracking().Where(x => orgCodes.Contains(x.Code)).GroupBy(x => x.Code).Select(g => new { g.Key, N = g.Min(x => x.Name)! }).ToDictionaryAsync(x => x.Key, x => x.N),
         };
+    }
+
+    static Dictionary<string, List<string>> Format(List<ClientAccess> acc, Dictionary<string, Dictionary<string, string>> names)
+    {
+        List<string> L(string k) => acc.Where(a => Kind(a.Type) == k).Select(a => a.Code!).Distinct()
+            .Select(c => c + " : " + (names[k].TryGetValue(c, out var n) ? n : "")).OrderBy(x => x[(x.IndexOf(':') + 1)..].Trim(), StringComparer.Ordinal).ToList();
+        return new() { ["good"] = L("good"), ["producer"] = L("producer"), ["org"] = L("org") };
     }
 }

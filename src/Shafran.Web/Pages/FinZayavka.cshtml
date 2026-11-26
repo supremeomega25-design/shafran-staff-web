@@ -1,43 +1,41 @@
 @page "/fin_zayavka.php"
 @model FinZayavkaModel
 @{
-    ViewData["Title"] = U.T("Murojaatlar ruyxati");
-    string St(int s) => s switch { 0 => "YANGI", 1 => "TASDIQLANDI", 2 => "RAD ETILDI", _ => "" };
+    ViewData["Title"] = "Dashboard";
+    string M(decimal v) => v.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(",", " ");   // 16 100 000
 }
-<p>
-    @if (Model.All) { <a href="/fin_zayavka.php">@U.T("Faqat ochiqlari")</a> } else { <a href="/fin_zayavka.php?all=1">@U.T("Hammasi")</a> }
-    · <a href="/fin_zayavka_new.php">+ @U.T("Yangi murojaat")</a>
-</p>
-<div class="cards">
-@foreach (var g in Model.Rows.GroupBy(x => x.Deadline))
+@* разметка как в оригинале (fin_zayavka.php): карточки по дате, сумма за день *@
+<br>
+@foreach (var g in Model.Rows.GroupBy(x => x.Deadline).OrderByDescending(g => g.Key))
 {
-    <table class="table_price">
-        <tr><th colspan="4" class="cardhead">@D(g.Key), @FinZayavkaModel.Weekday(g.Key). Сумма: @Money0(g.Sum(x => x.Amount))</th></tr>
-        <tr><th>Заявка</th><th>@U.T("Miqdori")</th><th>@U.T("Muallif")</th><th>Статус</th></tr>
+    <table class="table_price" width="100%">
+        <caption> @D(g.Key), @U.T(FinZayavkaModel.Weekday(g.Key)). &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <small><font color="yellow"> Сумма: @M(g.Sum(x => x.Amount)) </font></small></caption>
+        <tr>
+            <th width="40%"> Заявка </th>
+            <th width="20%" align="right"> @U.T("Miqdori") </th>
+            <th width="10%"> @U.T("Muallif") </th>
+            <th width="30%"> Статус </th>
+        </tr>
         @foreach (var r in g)
         {
-            <tr class="st@(r.Status)">
-                <td>@r.Text (id: @r.Id)</td>
-                <td class="num">@Money0(r.Amount)</td>
-                <td>@r.Author?.FullName <br /><small>@D(r.CreatedAt)</small></td>
+            <tr>
+                <td> <big> @r.Text </big><small><small>(id: @r.Id)</small></small> </td>
+                <td align="right"> <font color="red">@M(r.Amount) </font></td>
+                <td> <small> @r.Author?.FullName <br> @D(r.CreatedAt) </small> </td>
                 <td>
-                    @St(r.Status)
-                    @if (r.Status == 0 && U.IsManager)
+                    @if (r.Status == 1)
                     {
-                        <form method="post" class="inline"><input type="hidden" name="id" value="@r.Id" /><input type="hidden" name="status" value="1" /><button>Tasdiqlash</button></form>
-                        <form method="post" class="inline" onsubmit="return confirm('Rad etilsinmi?')"><input type="hidden" name="id" value="@r.Id" /><input type="hidden" name="status" value="2" /><button>Rad etish</button></form>
+                        <img src="/img/check.png" width="12"> <font color="green"> <small> TASDIQLANDI </small></font><br>
+                        if (FinRefs.CanCreate(U)) { <a href="/fin_new.php?id_zav=@r.Id&summa_zay=@r.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)&mode=4"> Order tuzish </a> }
                     }
-                    else if (r.Status == 1 && r.OrderId != null)
+                    else if (r.Status == 2) { <font color="red"> <small> RAD ETILDI </small></font> }
+                    else if (U.IsManager)
                     {
-                        <br /><a href="/fin.php?sort=id&filtr_date1=@D(r.Deadline.AddYears(-1))&filtr_date2=@D(Clock.Today)">ордер № @r.OrderId</a>
-                    }
-                    else if (r.Status == 1 && FinRefs.CanCreate(U))
-                    {
-                        <br /><a href="/fin_new.php?id_zav=@r.Id&summa_zay=@r.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)&mode=1">Order tuzish</a>
+                        <form method="post" class="lnk" asp-antiforgery="true" style="display:inline"><input type="hidden" name="id" value="@r.Id"><input type="hidden" name="status" value="1"><button style="background:none;border:0;padding:0;color:navy;cursor:pointer"> Tasdiqlash </button></form><br>
+                        <form method="post" class="lnk" asp-antiforgery="true" style="display:inline" onsubmit="return confirm('Ishonchiz komilmi?')"><input type="hidden" name="id" value="@r.Id"><input type="hidden" name="status" value="2"><button style="background:none;border:0;padding:0;color:navy;cursor:pointer"> Rad etish </button></form>
                     }
                 </td>
             </tr>
         }
-    </table>
+    </table><br>
 }
-</div>

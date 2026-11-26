@@ -1,25 +1,33 @@
 @page "/project.php"
 @model ProjectModel
-@{ ViewData["Title"] = U.T("Loyihalar"); }
-<h3>@U.T("Loyihalar")</h3>
-@if (U.IsManager)
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале (project.php) *@
+@if (Model.Edit != null)
 {
-    <form method="post" enctype="multipart/form-data" class="form">
-        <input type="text" name="text" placeholder="@U.T("Nomi")" required size="50" />
-        <input type="submit" value="@U.T("Qo'shish")" />
-    </form>
+    <b><p>@U.T("Loyiha nomini o'zgartiring") (@Model.Edit.Id)</p></b>
+    <form enctype="multipart/form-data" name="new_project" method="post" action="/project.php" asp-antiforgery="true"><input type="text" required name="text" value="@Model.Edit.Name"> <input type="hidden" name="id" value="@Model.Edit.Id"> <input type="submit" value="Junatish"></form><br>
 }
-<table class="grid sortable">
-    <thead><tr><th>ID</th><th>@U.T("Nomi")</th><th>@U.T("Muallif")</th><th>@U.T("Bajarildi")</th></tr></thead>
-    <tbody>
+else
+{
+    <b><p>@U.T("Yangi loyihani nomini kiriting")</p></b>
+    <form enctype="multipart/form-data" name="new_project" method="post" action="/project.php" asp-antiforgery="true"><input type="text" required name="text"> <input type="submit" value="Junatish"></form>
+}
+<br><br><table class="table_blur">
+    <tr>
+        <th> ID </th>
+        <th> @U.T("Nomi") </th>
+        <th> @U.T("Muallif") </th>
+        <th> @U.T("Bajarildi") </th>
+        <th> </th>
+    </tr>
     @foreach (var r in Model.Rows)
     {
         <tr>
-            <td>@r.Id</td>
-            <td><a href="/index.php?mode=0&project_id=@r.Id">@r.Name</a></td>
-            <td>@r.Author</td>
-            <td>@r.Closed / @r.Total</td>
+            <td> @r.Id </td>
+            <td> <a href="/index.php?mode=5&project_id=@r.Id"> @r.Name </a></td>
+            <td> @r.Author </td>
+            <td><center> @r.Closed/@r.Total </center></td>
+            <td> <a href="/project.php?doit=1&id=@r.Id"><img src="/img/edit.png" width="15"></a>&nbsp; <a href="/project.php?doit=2&id=@r.Id">Yopish</a>&nbsp;</td>
         </tr>
     }
-    </tbody>
 </table>

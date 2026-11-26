@@ -95,6 +95,9 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
         if (root.TryGetProperty("orders", out var ord)) await Step("orders", () => OrdersAsync(ord, rep, ct));
         if (root.TryGetProperty("subreport", out var sr)) await Step("subreport", () => SubreportAsync(sr, rep, ct));
         if (root.TryGetProperty("viola", out var vi)) await Step("viola", () => ViolaAsync(vi, rep, ct));
+        if (root.TryGetProperty("viola_full", out var vf)) await Step("viola_full", () => ViolaFullAsync(vf, rep, ct));
+        if (root.TryGetProperty("subreport_opening", out var so)) await Step("subreport_opening", () => SubreportOpeningAsync(so, rep, ct));
+        if (root.TryGetProperty("cash_places", out var cp)) await Step("cash_places", () => CashPlacesAsync(cp, rep, ct));
         if (root.TryGetProperty("staff_log", out var sl)) await Step("staff_log", () => StaffLogAsync(sl, rep, ct));
         // состояние оригинала «сейчас»: какие задачи и заявки ещё открыты (остальные — закрыты/обработаны)
         if (root.TryGetProperty("doska_open", out var dop)) await Step("doska_open", () => DoskaOpenAsync(dop, rep, ct));
@@ -169,6 +172,7 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
                 db.Staff.Add(s); existing[id] = s; logins.Add(login); rep.Add("clients+");
             }
             else if (s.Access == AccessLevel.Mijoz) { s.FullName = name; db.Staff.Update(s); rep.Add("clients~"); }
+            if (S(c, "tel") is { Length: > 0 } tel) s.Phone = tel;   // телефон из client_list.php
             else rep.Warn($"mijoz {id} «{name}»: bu ID xodimda band ({s.FullName}) — doступlar unga yoziladi");
         }
         await Save(ct);
@@ -335,6 +339,65 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
         await Save(ct);
     }
 
+    /// viola_full: карточки viola.php целиком — {id, text, date, violator, violatorOk, head, headBy, headOk, author, curator, curatorOk,
+    /// admin, adminOk, expl, concl, fine}. Существующие записи с тем же ID перезаписываются.
+    async Task ViolaFullAsync(JsonElement arr, Report rep, CancellationToken ct)
+    {
+        var at = Clock.Now;
+        foreach (var v in arr.EnumerateArray())
+        {
+            var id = v.GetProperty("id").GetInt32();
+            var violator = Person(S(v, "violator"));
+            if (violator == null) { rep.Warn($"qoidabuzarlik {id}: xodim «{S(v, "violator")}» topilmadi"); continue; }
+            bool B(string k) => v.TryGetProperty(k, out var b) && b.ValueKind == JsonValueKind.True;
+            var x = await db.Violations.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (x == null) { x = new Violation { Id = id, CreatedAt = at }; db.Violations.Add(x); rep.Add("viola_full+"); } else rep.Add("viola_full~");
+            x.ViolatorId = violator.Value; x.AuthorId = Person(S(v, "author")) ?? 0;
+            x.Date = Date(S(v, "date")) ?? Clock.Today; x.Text = S(v, "text");
+            x.ViolatorOkAt = B("violatorOk") ? x.ViolatorOkAt ?? at : null;
+            x.HeadId = Person(S(v, "head")); x.HeadOkById = Person(S(v, "headBy")); x.HeadOkAt = B("headOk") ? x.HeadOkAt ?? at : null;
+            x.CuratorId = Person(S(v, "curator")); x.CuratorOkAt = B("curatorOk") ? x.CuratorOkAt ?? at : null;
+            x.AdminId = Person(S(v, "admin")); x.AdminOkAt = B("adminOk") ? x.AdminOkAt ?? at : null;
+            x.Explanation = Null(S(v, "expl")); x.Conclusion = Null(S(v, "concl"));
+            x.Fine = v.TryGetProperty("fine", out var f) && f.TryGetDecimal(out var fd) ? fd : 0;
+        }
+        await Save(ct);
+    }
+
+    public const string OpeningComment = "Boshlang'ich qoldiq (eski sayt, ko'chirilgan davrdan oldingi operatsiyalar)";
+
+    /// subreport_opening: {date, rows: [[организация, сумма]]} — начальные остатки Podotchet.
+    /// Оригинал показывает только последние 1000 операций; остатки по организациям у него — за всё время.
+    /// Разница записывается одной операцией на организацию датой до первой перенесённой (повторный запуск — заменяет).
+    async Task SubreportOpeningAsync(JsonElement o, Report rep, CancellationToken ct)
+    {
+        var date = Date(S(o, "date")) ?? new DateOnly(2024, 11, 3);
+        var orgs = (await db.FinOrgs.AsNoTracking().ToListAsync(ct)).GroupBy(x => N(x.Name)).ToDictionary(g => g.Key, g => g.Min(x => x.Id));
+        await db.SubReports.Where(x => x.Comment == OpeningComment).ExecuteDeleteAsync(ct);
+        foreach (var r in o.GetProperty("rows").EnumerateArray())
+        {
+            var name = r[0].GetString() ?? ""; var amount = r[1].GetDecimal();
+            if (!orgs.TryGetValue(N(name), out var org)) { rep.Warn($"podotchet qoldig'i: «{name}» topilmadi"); continue; }
+            if (amount == 0) continue;
+            db.SubReports.Add(new SubReport { Date = date, Type = amount > 0 ? 1 : 2, OrgId = org, Amount = Math.Abs(amount),
+                Comment = OpeningComment, AuthorId = 0, CreatedAt = date.ToDateTime(TimeOnly.MinValue) });
+            rep.Add("subreport_opening");
+        }
+        await Save(ct);
+    }
+
+    /// cash_places: {updated, by, values: {samar1: …, plastik: …}} — текущие суммы «Прочие» с оригинала (fin_cash_updater.php)
+    async Task CashPlacesAsync(JsonElement o, Report rep, CancellationToken ct)
+    {
+        var places = await Pages.FinCashUpdaterModel.PlacesAsync(db);
+        var at = DateTime.TryParse(S(o, "updated"), Inv, System.Globalization.DateTimeStyles.None, out var u) ? u : Clock.Now;
+        var by = Person(S(o, "by"));
+        foreach (var p in places.Where(x => x.Code != "podotchet"))
+            if (o.GetProperty("values").TryGetProperty(p.Code!, out var v) && v.TryGetDecimal(out var d))
+            { p.Amount = d; p.UpdatedAt = at; p.UpdatedById = by; rep.Add("cash_places"); }
+        await Save(ct);
+    }
+
     /// doska_open: ID задач, которые на Doska оригинала сейчас открыты (index.php). Все остальные незакрытые задачи
     /// у нас закрываются: на оригинале они уже выполнены и ушли с доски (в «Yakunlangan» он показывает только последние 30).
     async Task DoskaOpenAsync(JsonElement arr, Report rep, CancellationToken ct)
@@ -485,7 +548,7 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
     }
 
     /// Podotchet (subreport.php): [ID, Дата, Операция (Приход/Расход), Куда-организация, Сумма, Комментарии, Автор]
-    /// Типы оригинала: 1 Berish, 2 Qaytarish — в списке выводятся как Приход / Расход.
+    /// Типы оригинала: 1 Berish — в списке «Расход», 2 Qaytarish — «Приход».
     async Task SubreportAsync(JsonElement arr, Report rep, CancellationToken ct)
     {
         var orgs = (await db.FinOrgs.AsNoTracking().ToListAsync(ct)).GroupBy(x => N(x.Name)).ToDictionary(g => g.Key, g => g.Min(x => x.Id));
@@ -495,7 +558,7 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
             var c = r.EnumerateArray().Select(x => x.GetString() ?? "").ToList();
             if (c.Count < 7 || !int.TryParse(c[0], out var id) || !have.Add(id)) continue;
             if (!orgs.TryGetValue(N(c[3]), out var org)) { rep.Warn($"podotchet {id}: «{c[3]}» topilmadi"); continue; }
-            db.SubReports.Add(new SubReport { Id = id, Date = Date(c[1]) ?? Clock.Today, Type = c[2].Contains("Расход") ? 2 : 1, OrgId = org,
+            db.SubReports.Add(new SubReport { Id = id, Date = Date(c[1]) ?? Clock.Today, Type = c[2].Contains("Расход") ? 1 : 2, OrgId = org,   // «Расход» = Berish (выдача), «Приход» = Qaytarish — сверено с остатками оригинала
                 Amount = Dec(c[4]), Comment = Null(c[5]), AuthorId = Person(c[6]) ?? 0, CreatedAt = (Date(c[1]) ?? Clock.Today).ToDateTime(TimeOnly.MinValue) });
             rep.Add("subreport");
         }
@@ -517,10 +580,13 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
             var author = Person(F("Muallif", "Kurator:|Administratsiya:|Tushuntirish:"));
             if (violator == null) { rep.Warn($"qoidabuzarlik {id}: xodim topilmadi"); continue; }
             var text = t[..idm.Index].Trim();
-            var expl = F("Tushuntirish", "Xulosa:"); var concl = F("Xulosa", "$^");
+            var expl = F("Tushuntirish", "Xulosa:"); var concl = F("Xulosa", "Jarima:");
+            var fm = Regex.Match(t, @"Jarima:\s*(\d[\d ]*)");
+            var fine = fm.Success && decimal.TryParse(fm.Groups[1].Value.Replace(" ", ""), out var fv) ? fv : 0;
             if (expl.Length > 0) text += "\nTushuntirish: " + expl;
             if (concl.Length > 0) text += "\nXulosa: " + concl;
-            db.Violations.Add(new Violation { Id = id, ViolatorId = violator.Value, AuthorId = author ?? 0, Date = Date(F("Sana", "Qoida")) ?? Clock.Today, Text = text, CreatedAt = Clock.Now });
+            if (fine != 0) text += "\nJarima: " + fine.ToString("0", Inv);
+            db.Violations.Add(new Violation { Id = id, ViolatorId = violator.Value, AuthorId = author ?? 0, Date = Date(F("Sana", "Qoida")) ?? Clock.Today, Text = text, Fine = fine, CreatedAt = Clock.Now });
             rep.Add("viola");
         }
         await Save(ct);
@@ -550,20 +616,21 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
 
     async Task AnnouncementAsync(JsonElement arr, string scope, Report rep, CancellationToken ct)
     {
-        string? text = null;
+        string? text = null, ru = null, uz = null;
         foreach (var e in arr.EnumerateArray())
         {
             if (e.TryGetProperty("value", out var v) && v.GetString()?.Trim() is { Length: > 0 } s)
             {
                 var nm = e.TryGetProperty("name", out var nn) ? nn.GetString() : null;
+                if (nm == "text_ru") ru = s; else if (nm == "text_uz") uz = s;
                 if (nm == "text_lat" || text == null) text = s;   // O'zb — основной язык сайта
             }
             if (e.TryGetProperty("marquee", out var m) && m.GetString() is { Length: > 0 } s2) text ??= s2;
         }
         if (text == null) return;
         var a = await db.Announcements.FirstOrDefaultAsync(x => x.Scope == scope, ct);
-        if (a == null) db.Announcements.Add(new Announcement { Scope = scope, Text = text, UpdatedAt = DateTime.UtcNow });
-        else { a.Text = text; a.UpdatedAt = DateTime.UtcNow; }
+        if (a == null) db.Announcements.Add(new Announcement { Scope = scope, Text = text, TextRu = ru, TextUz = uz, UpdatedAt = DateTime.UtcNow });
+        else { a.Text = text; a.TextRu = ru; a.TextUz = uz; a.UpdatedAt = DateTime.UtcNow; }
         db.ChangeTracker.DetectChanges();
         await db.SaveChangesAsync(ct);
         rep.Add("e'lon." + scope);

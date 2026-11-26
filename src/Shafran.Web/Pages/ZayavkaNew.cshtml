@@ -1,12 +1,13 @@
 @page "/zayavka_new.php"
 @model ZayavkaNewModel
-@{ ViewData["Title"] = U.T("Murojaatlar"); }
-<h3>@U.T("Murojaatlar") — @U.T("Kiritish")</h3>
-<form method="post" class="form">
-    <table class="form-table">
-        <tr><td>@U.T("Filial")</td><td><select name="filial_id" required>
-            @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == U.Me!.BranchId)">@b.Name</option> }</select></td></tr>
-        <tr><td>@U.T("Matn")</td><td><textarea name="text" rows="5" cols="60" required></textarea></td></tr>
-    </table>
-    <input type="submit" value="@U.T("Yuborish")" />
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале (zayavka_new.php): филиал — всегда свой *@
+<br><br><b><p>@U.T("MUROJAATni kiriting")</p></b><br>
+<form enctype="multipart/form-data" name="new_zay" method="post" action="/zayavka_new.php" asp-antiforgery="true"><table border="0">
+<tr><td>@U.T("Filial") </td><td>
+    @{ var own = Model.Branches.FirstOrDefault(b => b.Id == (U.Me!.BranchId ?? 0)) ?? Model.Branches.FirstOrDefault(); }
+    @own?.Name <input type="hidden" name="filial_id" value="@own?.Id">
+</td></tr>
+<tr><td>@U.T("Matn") </td> <td><textarea name="text" required></textarea></td></tr>
+</table><br><input type="submit" value="Junatish">
 </form>

@@ -50,14 +50,46 @@ public class FinModel(AppDb db, UserCtx u) : AppPage(db, u)
     public List<FinRefs.SafeLine> Safe { get; set; } = new();
     public List<CashPlace> Places { get; set; } = new();
 
-    public async Task<IActionResult> OnGetAsync(string? sort, DateOnly? filtr_date1, DateOnly? filtr_date2)
+    // «Итоговый чек» оригинала — по сейфу (2001.СЕЙФ) в СУМ, только подтверждённые ордера
+    public decimal Start { get; set; }      // На начало (за период) — остаток до filtr_date1
+    public decimal Out { get; set; }        // Сумма расходов (за период) — из сейфа
+    public decimal In { get; set; }         // Сумма приходов (за период) — в сейф
+    public decimal End => Start + In - Out; // На конец (за период)
+    public decimal Other => Places.Sum(x => x.Amount);  // Прочие
+    public decimal SafeCash => End - Other; // Сейф
+    public DateTime? PlacesUpdated { get; set; }
+    public string? PlacesUpdatedBy { get; set; }
+
+    public async Task<IActionResult> OnGetAsync(string? sort, DateOnly? filtr_date1, DateOnly? filtr_date2, int? mode, int? id, int? aud)
     {
         if (!U.IsManager) return Denied();
+        // «Tasdiqlayman» — ссылка оригинала fin.php?mode=1&id=&aud=
+        if (mode == 1 && id is int oid)
+        {
+            if (!FinRefs.CanAudit(U)) return Denied();
+            var o = await Db.FinOrders.FirstOrDefaultAsync(x => x.Id == oid && x.DeletedAt == null);
+            if (o != null && o.AuditedAt == null) { o.AuditorId = Me.Id; o.AuditedAt = Clock.Now; await Db.SaveChangesAsync(); }
+            var back = Request.Headers.Referer.ToString();
+            return Redirect(Uri.TryCreate(back, UriKind.Absolute, out var bu) && bu.AbsolutePath == "/fin.php" ? bu.PathAndQuery : "/fin.php");
+        }
         (D1, D2) = Range(filtr_date1, filtr_date2);
         Sort = sort;
         Rows = await Query(Db, D1, D2, sort).ToListAsync();
         Safe = await FinRefs.SafeAsync(Db, D2);
-        Places = await Db.CashPlaces.AsNoTracking().OrderBy(x => x.Sort).ThenBy(x => x.Id).ToListAsync();
+
+        const int sum = 1; // СУМ
+        var safe = Db.FinOrders.AsNoTracking().Where(x => x.DeletedAt == null && x.AuditedAt != null && x.CurrencyId == sum);
+        var before = safe.Where(x => x.Date < D1);
+        Start = await before.Where(x => x.ToAccountId == FinRefs.SafeAccount).SumAsync(x => x.Amount)
+              - await before.Where(x => x.FromAccountId == FinRefs.SafeAccount).SumAsync(x => x.Amount);
+        var period = safe.Where(x => x.Date >= D1 && x.Date <= D2);
+        In = await period.Where(x => x.ToAccountId == FinRefs.SafeAccount).SumAsync(x => x.Amount);
+        Out = await period.Where(x => x.FromAccountId == FinRefs.SafeAccount).SumAsync(x => x.Amount);
+
+        Places = await FinCashUpdaterModel.PlacesAsync(Db);
+        var last = Places.Where(x => x.Code != "podotchet").OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
+        PlacesUpdated = last?.UpdatedAt;
+        if (last?.UpdatedById is int by) PlacesUpdatedBy = await Db.Staff.Where(x => x.Id == by).Select(x => x.FullName).FirstOrDefaultAsync();
         return Page();
     }
 

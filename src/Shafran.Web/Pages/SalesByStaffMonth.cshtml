@@ -1,17 +1,15 @@
 @page "/sales_by_staff_month.php"
 @model SalesByStaffMonthModel
-@{ ViewData["Title"] = U.T("Xodimlar bo'yicha (oy boshidan)"); int i = 0; }
-<h3>@U.T("Xodimlar bo'yicha (oy boshidan)") <small>@D(Model.From) — @D(Model.To)</small></h3>
-<table class="grid">
-    <thead><tr><th></th>
-        <th><a href="?sort_mode=name">@U.T("Xodim")</a></th>
-        <th><a href="?sort_mode=sale">@U.T("Savdo")</a></th>
-        <th><a href="?sort_mode=profit">@U.T("Foyda")</a></th><th></th></tr></thead>
-    <tbody>
+@{ ViewData["Title"] = "Dashboard"; var i = 0; }
+@* разметка как в оригинале (sales_by_staff_month.php) *@
+<h2> @U.T("Joriy oydan boshlab xodimlar bo'yicha savdo") </h2>
+<table class="table_price" width="100%">
+    <caption> </caption>
+    <tr> <td> </td> <td><b><a href="/sales_by_staff_month.php?sort_mode=staff_name"> @U.T("Xodim") </a></b></td> <td align="right"><b><a href="/sales_by_staff_month.php?sort_mode=sum_staff"> @U.T("Savdo") </a></b></td><td align="right"><b> @U.T("Foyda") </b></td><td> </td> </tr>
     @foreach (var r in Model.Rows)
     {
         i++;
-        <tr><td>@i</td><td>@r.Name</td><td class="num">@Money(r.Sale)</td><td class="num">@Money(r.Profit)</td><td></td></tr>
+        <tr> <td> @i </td> <td> @r.Name </td> <td align="right"> @Ru2(r.Sale) </td> <td align="right">@Ru2(r.Profit)</td> <td> </td> </tr>
     }
-    </tbody>
+    <tr> <td> </td> <td> <b>@U.T("Jami")</b> </td> <td align="right" nowrap> <b>@Ru2(Model.Rows.Sum(x => x.Sale))</b> </td><td align="right" nowrap> <b>@Ru2(Model.Rows.Sum(x => x.Profit))</b> </td><td> </td> </tr>
 </table>

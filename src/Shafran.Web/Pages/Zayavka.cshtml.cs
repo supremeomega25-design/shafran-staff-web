@@ -22,13 +22,20 @@ public class ZayavkaModel(AppDb db, UserCtx u) : AppPage(db, u)
         return q;
     }
 
-    public async Task<IActionResult> OnGetAsync(int? id_zay, int? all)
+    public async Task<IActionResult> OnGetAsync(int? id_zay, int? all, int? status, int? id)
     {
+        // Rad etish — ссылка оригинала zayavka.php?status=1&id=
+        if (status == 1 && id is int rid)
+        {
+            if (!U.IsManager) return Denied();
+            if (await Db.Zayavkas.FindAsync(rid) is { Status: 0 } rz) { rz.Status = 1; rz.DecidedById = Me.Id; rz.DecidedAt = Clock.Now; await Db.SaveChangesAsync(); }
+            return Redirect("/zayavka.php");
+        }
         var q = Visible();
-        if (id_zay is int id)
+        if (id_zay is int zid)
         {
             One = true;
-            Rows = await q.Where(x => x.Id == id).ToListAsync();
+            Rows = await q.Where(x => x.Id == zid).ToListAsync();
             return Page(); // как в оригинале: несуществующая заявка — пустая страница, не 403
         }
         All = all == 1;
@@ -64,7 +71,7 @@ public class ZayavkaNewModel(AppDb db, UserCtx u) : AppPage(db, u)
 
     public async Task<IActionResult> OnPostAsync(int filial_id, string? text)
     {
-        if (!U.IsManager && Me.BranchId is int own) filial_id = own; // аптека пишет только от своего филиала
+        if (Me.BranchId is int own) filial_id = own; // как в оригинале: заявка всегда от своего филиала
         if (!string.IsNullOrWhiteSpace(text) && await Db.Branches.AnyAsync(x => x.Id == filial_id))
         {
             Db.Zayavkas.Add(new Zayavka { BranchId = filial_id, AuthorId = Me.Id, Text = text.Trim(), CreatedAt = Clock.Now });

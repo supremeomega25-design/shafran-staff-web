@@ -1,27 +1,21 @@
 @page "/client.php"
 @model ClientModel
-@{ ViewData["Title"] = U.T("Yuklash"); }
-<h3>@U.T("Yuklash")</h3>
-@if (Model.Message != null) { <p class="@(Model.Ok ? "ok" : "err")">@Model.Message</p> }
-<table class="form-table upload-table">
+@{ ViewData["Title"] = "Dashboard"; }
+@* разметка как в оригинале (client.php): по форме на каждый XML + Excel (долг) *@
+<br>
+@if (Model.Message != null) { <p><font color="@(Model.Ok ? "green" : "red")">@Model.Message</font></p> }
 @foreach (var (field, file) in ClientModel.Files)
 {
-    <tr><td>
-        <form method="post" enctype="multipart/form-data" onsubmit="return validateFileUpload('@file', '@field');">
-            <b>@file</b>
-            <input type="file" name="@field" id="@field" accept=".xml,.XML" />
-            <input type="submit" name="submit" value="@U.T("Yuklash")" />
-        </form>
-    </td></tr>
+    <form action="/client.php" method="post" enctype="multipart/form-data" onsubmit="return validateFileUpload('@file', '@field');">
+        <input type="file" name="@field" id="@field"> @file
+        <input type="submit" value="Загрузить" name="submit">
+    </form>
+    <br>
 }
-    <tr><td>
-        <form method="post" enctype="multipart/form-data">
-            <b>EXCEL (долг)</b>
-            <input type="file" name="fileToUpload_dolg" accept=".xlsx" />
-            <input type="submit" name="submit" value="@U.T("Yuklash")" />
-        </form>
-    </td></tr>
-</table>
+<form method="POST" enctype="multipart/form-data" action="/client.php">
+    <input type="file" name="fileToUpload_dolg"> EXCEL (долг)
+    <input type="submit" value="Загрузить" name="submit">
+</form>
 @section Scripts {
 <script>
 function validateFileUpload(allowedFileName, id) {

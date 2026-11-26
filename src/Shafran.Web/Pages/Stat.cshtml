@@ -1,38 +1,51 @@
 @page "/stat.php"
 @model StatModel
-@{ ViewData["Title"] = U.T("Statistika"); }
-<h3>@U.T("Statistika")</h3>
-<div class="cats">
-    [ <a href="/stat.php" class="@(Model.Fil == null ? "on" : "")">@U.T("BARCHASI")</a>
-    @foreach (var b in Model.Branches) { <text>| </text><a href="/stat.php?fil=@b.Id" class="@(Model.Fil == b.Id ? "on" : "")">@b.Name</a> }
-    ]
-</div>
-<table class="grid sortable">
-    <thead>
+@{
+    ViewData["Title"] = "Dashboard";
+    string N(int n) => n == 0 ? "" : n.ToString();     // нули оригинал не показывает
+    string? Bg(int f) => Model.Fil == f ? "background-color:#ffe0e0;" : null;
+}
+@* разметка как в оригинале (stat.php) *@
+<a href="/stat.php?fil=1" style="@Bg(1)"> @U.T("Ofis bo'yicha") </a> |
+<a href="/stat.php?fil=2" style="@Bg(2)"> @U.T("Aptekalar bo'yicha") </a> |
+<a href="/stat.php?fil=3" style="@Bg(3)"> @U.T("BARCHASI") </a><br><br>
+<table class="table_price" width="100%">
+    <caption> VAZIFALARNI BAJARISH STATISTIKASI </caption>
     <tr>
-        <th rowspan="2">@U.T("Xodim")</th>
-        <th colspan="5">@U.T("Bajarilmoqda")</th>
-        <th colspan="3">@U.T("Bajarilgan")</th>
+        <th width="33%"> <center>@U.T("Bajarilgan") </center></th>
+        <th width="33%"> <center> @U.T("Bajarilmoqda") </center></th>
     </tr>
     <tr>
-        <th>@U.T("Muallif")</th><th>@U.T("Ijrochi")</th><th>@U.T("Ijrochi uqidi")</th><th>@U.T("Ijrochi uqimadi")</th><th>@U.T("Ijrochi bajardi")</th>
-        <th>@U.T("Faol vazifalar")</th><th>@U.T("Yopildi")</th><th>@U.T("Muddati o'tgan")</th>
+        <td> <center><big> @Model.TotalClosed </big></center></td>
+        <td> <center><big> @Model.TotalActive </big></center></td>
     </tr>
-    </thead>
-    <tbody>
+</table>
+<br>
+<table class="table_price" width="100%">
+    <caption> XODIMLARNING TOPSHIRIQLAR STATISTIKASI</caption>
+    <tr>
+        <th> <center> </center></th>
+        <th> <center> @U.T("Muallif") </center></th>
+        <th> <center> @U.T("Ijrochi") </center></th>
+        <th> <center> @U.T("Ijrochi uqidi") </center></th>
+        <th> <center> @U.T("Ijrochi uqimadi") </center></th>
+        <th> <center> @U.T("Ijrochi bajardi") </center></th>
+        <th> <center> @U.T("Faol vazifalar") </center></th>
+        <th> <center> @U.T("Yopildi") </center></th>
+        <th> <center> @U.T("Muddati o'tgan") </center></th>
+    </tr>
     @foreach (var r in Model.Rows)
     {
         <tr>
-            <td>@r.Name</td>
-            <td><a href="/index.php?stat_author=@r.Id">@r.Author</a></td>
-            <td><a href="/index.php?stat_perfomer=@r.Id">@r.Performer</a></td>
-            <td>@r.Read</td>
-            <td><a href="/index.php?stat_perfomer_noready=@r.Id">@r.NotRead</a></td>
-            <td><a href="/index.php?stat_perfomer_ready=@r.Id">@r.Done</a></td>
-            <td>@r.Active</td>
-            <td><a href="/index.php?mode=3&stat_perfomer=@r.Id">@r.Closed</a></td>
-            <td class="@(r.Overdue > 0 ? "red" : "")"><a href="/index.php?mode=4&stat_perfomer=@r.Id">@r.Overdue</a></td>
+            <td> <big><b> @r.Name </b></big></td>
+            <td> <center><big> <a href="/index.php?stat_author=@r.Id"> @N(r.Author) </a></big></center></td>
+            <td> <center><big> <a href="/index.php?stat_perfomer=@r.Id"> @N(r.Performer) </a></big></center></td>
+            <td> <center><big> <a href="/index.php?stat_perfomer_ready=@r.Id"> @N(r.Read) </a></big></center></td>
+            <td> <center><big> <a href="/index.php?stat_perfomer_noready=@r.Id"> @N(r.NotRead) </a></big></center></td>
+            <td> <center><big> <a href="/index.php?stat_perfomer_finish=@r.Id"> @N(r.Done) </a></big></center></td>
+            <td> <center><big> <a href="/index.php?stat_active_task=@r.Id"> @N(r.Active) </a></big></center></td>
+            <td> <center><big> <a href="/index.php?finished=@r.Id"> @N(r.Closed) </a></big></center></td>
+            <td> <center><big> <a href="/index.php?deadline=@r.Id"> @N(r.Overdue) </a></big></center></td>
         </tr>
     }
-    </tbody>
 </table>

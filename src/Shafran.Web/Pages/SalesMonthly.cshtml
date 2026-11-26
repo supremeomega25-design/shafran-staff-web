@@ -1,38 +1,53 @@
 @page "/sales_monthly.php"
 @model SalesMonthlyModel
-@{
-    ViewData["Title"] = U.T("Aptekalar bo'yicha (Ohirgi 12 oy)");
-    var inv = System.Globalization.CultureInfo.InvariantCulture;
-    var months = Model.Months.Select(m => m.ToString("MM.yyyy")).ToList();
-}
-<h3>@U.T("Aptekalar bo'yicha (Ohirgi 12 oy)")</h3>
-<div class="cats">[ <a href="?sort_mode=sale" class="@(Model.SortMode != "profit" ? "on" : "")">@U.T("Savdo")</a> | <a href="?sort_mode=profit" class="@(Model.SortMode == "profit" ? "on" : "")">@U.T("Foyda")</a> ]</div>
-<div id="chart_line" style="width:100%;height:420px"></div>
-<div id="chart_col" style="width:100%;height:360px"></div>
-<div class="scroll-x">
-<table class="grid small">
-    <thead><tr><th>@U.T("Filial")</th>@foreach (var m in months) { <th>@m</th> }<th>Σ</th></tr></thead>
-    <tbody>
+@{ ViewData["Title"] = "Dashboard"; var inv = System.Globalization.CultureInfo.InvariantCulture; var i = 0; }
+@* разметка как в оригинале (sales_monthly.php): 12 месяцев (новые слева), Yillik, графики *@
+<h2> @U.T("Aptekalar bo'yicha savdo (ohirgi 12 oy)") </h2>
+<table class="table_price" width="100%">
+    <caption> </caption>
+    <tr>
+        <td> </td>
+        <td><b> @U.T("Filial") </b></td>
+        @for (var k = 0; k < Model.Months.Count; k++) { <td align="center"><b><a href="/sales_monthly.php?sort_mode=ago@(k)"> @Model.Months[k].ToString("MMM yyyy", inv) </a></b></td> }
+        <td align="center"><b> Yillik </b></td>
+    </tr>
     @foreach (var r in Model.Rows)
     {
-        var vals = Model.SortMode == "profit" ? r.profit : r.sale;
-        <tr><td class="nowrap">@r.name</td>@foreach (var v in vals) { <td class="num">@Money(v)</td> }<td class="num"><b>@Money(vals.Sum())</b></td></tr>
+        i++;
+        <tr>
+            <td> @i </td>
+            <td> @r.name </td>
+            @foreach (var v in r.sale) { <td align="right" nowrap> @Ru0(v) </td> }
+            <td align="right" nowrap><b> @Ru0(r.sale.Sum()) </b></td>
+        </tr>
     }
-    </tbody>
-</table>
-</div>
+    <tr>
+        <td> </td>
+        <td><b> @U.T("Jami") </b></td>
+        @for (var k = 0; k < Model.Months.Count; k++) { <td align="right" nowrap><b> @Ru0(Model.Rows.Sum(x => x.sale[k])) </b></td> }
+        <td align="right" nowrap><b> @Ru0(Model.Rows.Sum(x => x.sale.Sum())) </b></td>
+    </tr>
+</table><br>
+<table border="1"><tr><td>
+    <div id="chart_div" style="width: 1200px; height: 500px"></div>
+</td></tr><tr><td>
+    <div id="chart_div2" style="width: 900px; height: 500px;"></div>
+</td></tr></table>
 @section Scripts {
 <script src="https://www.gstatic.com/charts/loader.js"></script>
 <script>
-google.charts.load('current', {packages: ['corechart']});
+google.charts.load('current', {packages: ['corechart', 'line']});
 google.charts.setOnLoadCallback(function () {
-    var chart = @Html.Raw(Model.ChartJson);
-    var header = chart.header, rows = chart.rows;
-    var data = google.visualization.arrayToDataTable([header].concat(rows));
-    new google.visualization.LineChart(document.getElementById('chart_line')).draw(data, {legend: {position: 'right'}, chartArea: {width: '70%'}});
-    var tot = [['Oy', 'Σ']];
-    rows.forEach(function (r) { var s = 0; for (var i = 1; i < r.length; i++) s += r[i]; tot.push([r[0], s]); });
-    new google.visualization.ColumnChart(document.getElementById('chart_col')).draw(google.visualization.arrayToDataTable(tot), {legend: 'none'});
+    var data = new google.visualization.DataTable();
+    data.addColumn('string', 'Month'); data.addColumn('number', '');
+    data.addRows(@Html.Raw(Model.LineJson));
+    new google.visualization.LineChart(document.getElementById('chart_div')).draw(data, { legend: 'none', lineWidth: 5 });
+    var d2 = google.visualization.arrayToDataTable([["Element", ""]].concat(@Html.Raw(Model.BarJson)));
+    d2.sort([{ column: 1, desc: true }]);
+    new google.visualization.ColumnChart(document.getElementById('chart_div2')).draw(new google.visualization.DataView(d2), {
+        title: "Aptekalar bo'yicha savdo (ohirgi 12 oy) (Yillik)", width: 900, height: 500, bar: { groupWidth: "60%" }, legend: { position: "none" },
+        hAxis: { textPosition: "out", slantedText: true, slantedTextAngle: 45, textStyle: { fontSize: 10 } }
+    });
 });
 </script>
 }
