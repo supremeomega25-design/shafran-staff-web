@@ -15,28 +15,43 @@
 
 @if (U.Level <= 4)
 {
-    <form method="post" class="form">
+    <form enctype="multipart/form-data" name="filtr" method="post" action="/staff_log.php" asp-antiforgery="true">
         <partial name="_StaffFilter" model="(Model.F, Model.StaffList, Model.Branches)" />
-        <input type="date" name="filtr_date1" value="@D(Model.F.D1)" />
-        <input type="date" name="filtr_date2" value="@D(Model.F.D2)" />
-        <input type="submit" value="@U.T("Filtrlash")" />
+        <input type="date" name="filtr_date1" value="@D(Model.F.D1)">
+        <input type="date" name="filtr_date2" value="@D(Model.F.D2)">
+        <input type="submit" value="@U.T("Filtrlash")">
     </form>
 }
-<table class="grid sortable">
-    <thead><tr><th>@U.T("Xodim")</th><th>@U.T("Harakat")</th><th>@U.T("Joylashuv")</th><th>m</th><th>@U.T("Vaqt")</th></tr></thead>
-    <tbody>
-    @foreach (var l in Model.Rows)
-    {
-        <tr class="@(l.Action == 1 ? "in" : "out")">
-            <td>@l.Staff?.FullName</td>
-            <td>@(l.Action == 1 ? U.T("Keldi") : U.T("Ketdi"))</td>
-            <td>@l.Branch?.Name @if (l.Lat != null) { <a href="https://maps.google.com/?q=@(l.Lat?.ToString(System.Globalization.CultureInfo.InvariantCulture)),@(l.Lng?.ToString(System.Globalization.CultureInfo.InvariantCulture))" target="_blank" rel="noopener">📍</a> }</td>
-            <td class="num">@l.Distance?.ToString("0")</td>
-            <td>@Dt(l.Time)</td>
+<br><h2> @U.T("Xodimlar tashrifi jurnali") </h2>
+@foreach (var (day, logs) in Model.Days)
+{
+    <table class="table_price" width="100%" id="myTable2">
+        <caption> @D(day), @U.T(WeekDay(day))</caption>
+        <tr>
+            <th> @U.T("Xodim") </th>
+            <th> @U.T("Harakat") </th>
+            <th> @U.T("Joylashuv") </th>
+            <th> <center> @U.T("Vaqt") </center></th>
         </tr>
-    }
-    </tbody>
-</table>
+        @foreach (var l in logs)
+        {
+            <tr>
+                <td> @l.Staff?.FullName </td>
+                <td> @if (l.Action == 1) { <font color="green"> @U.T("Keldi") </font> } else { <font color="red"> @U.T("Ketdi") </font> } </td>
+                <td> @l.Branch?.Name @if (l.Lat != null) { <a href="https://maps.google.com/?q=@(l.Lat?.ToString(System.Globalization.CultureInfo.InvariantCulture)),@(l.Lng?.ToString(System.Globalization.CultureInfo.InvariantCulture))" target="_blank" rel="noopener" title="@l.Distance?.ToString("0") m">📍</a> } </td>
+                <td> <center><font color="black"> @l.Time.ToString("HH:mm") </font></center> </td>
+            </tr>
+        }
+    </table>
+}
+@functions {
+    /// Дни недели как в оригинале (узбекский латиницей; перевод через U.T)
+    static string WeekDay(DateOnly d) => d.DayOfWeek switch
+    {
+        DayOfWeek.Monday => "Dushanba", DayOfWeek.Tuesday => "Seshanba", DayOfWeek.Wednesday => "Chorshanba",
+        DayOfWeek.Thursday => "Payshanba", DayOfWeek.Friday => "Juma", DayOfWeek.Saturday => "Shanba", _ => "Yakshanba"
+    };
+}
 @section Scripts {
 <script>
 (function () {

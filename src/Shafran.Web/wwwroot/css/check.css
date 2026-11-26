@@ -1,0 +1,51 @@
+body{
+  background: #fafafa;
+}
+
+.check{
+  position: relative;
+  margin: 30px;
+  width: 300px;
+  min-height: 250px;
+  background: #e2e3de;
+  padding: 4px 10px;
+  box-shadow: 0 0 50px rgba(0,0,0,0.1);
+}
+
+.check svg{
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  width: 100%;
+}
+
+.info{
+  text-align: center;
+}
+
+.info span{
+  font-size: 12px;
+  line-height: 2px;
+  margin: 0;
+}
+
+h4{
+  text-align: center;
+}
+
+.check ul{
+  margin: 0;
+  padding: 0;
+}
+
+.check ul li{
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0;
+  border-bottom: 1px dotted #000;
+}
+
+.res{
+  text-align: right;
+  
+}

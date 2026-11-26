@@ -1,0 +1,14 @@
+@page "/izlish.php"
+@model IzlishModel
+@{ ViewData["Title"] = "Dashboard"; }
+<form method="POST" enctype="multipart/form-data" asp-antiforgery="true">
+    <input type="file" name="fileToUpload_iz"> CSV
+    <input type="submit" value="Загрузить">
+</form>
+@if (Model.Msg != null) { <p><font color="green">@Model.Msg</font></p> }
+<br><br><form enctype="multipart/form-data" name="filtr" method="post" action="/izlish.php" asp-antiforgery="true">
+    <select name="filtr_fil" size="1" required>@foreach (var a in IzlishModel.Apteks) { <option value="@a">@a</option> }</select>
+    <select name="filtr_type" size="1" required><option value="izl_pot">Изл. - Потр.</option><option value="pot_izl">Потр. - Изл.</option><option value="vse">Все</option></select>
+    <select name="filtr_fil2" size="1" required><option value="VSE">@U.T("Xamma dorixonalar")</option>@foreach (var a in IzlishModel.Apteks) { <option value="@a">@a</option> }</select>
+    <input type="submit" value="@U.T("Filtrlash")">
+</form>

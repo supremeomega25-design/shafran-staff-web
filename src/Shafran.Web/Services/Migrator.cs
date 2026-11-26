@@ -96,6 +96,9 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
         if (root.TryGetProperty("subreport", out var sr)) await Step("subreport", () => SubreportAsync(sr, rep, ct));
         if (root.TryGetProperty("viola", out var vi)) await Step("viola", () => ViolaAsync(vi, rep, ct));
         if (root.TryGetProperty("staff_log", out var sl)) await Step("staff_log", () => StaffLogAsync(sl, rep, ct));
+        // состояние оригинала «сейчас»: какие задачи и заявки ещё открыты (остальные — закрыты/обработаны)
+        if (root.TryGetProperty("doska_open", out var dop)) await Step("doska_open", () => DoskaOpenAsync(dop, rep, ct));
+        if (root.TryGetProperty("zayavka_open", out var zop)) await Step("zayavka_open", () => ZayavkaOpenAsync(zop, rep, ct));
         foreach (var (key, scope) in new[] { ("line_edit.php", "doska"), ("client_line_edit.php", "client") })
             if (root.TryGetProperty(key, out var le)) await Step(key, () => AnnouncementAsync(le, scope, rep, ct));
 
@@ -222,10 +225,12 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
     async Task TasksAsync(JsonElement arr, Report rep, CancellationToken ct)
     {
         var have = (await db.Tasks.Select(x => x.Id).ToListAsync(ct)).ToHashSet();
+        var seen = new HashSet<int>();
         foreach (var t in arr.EnumerateArray())
         {
             var id = t.GetProperty("id").GetInt32();
-            if (!have.Add(id)) continue;
+            if (!seen.Add(id)) continue;
+            var isNew = have.Add(id);
             var th = S(t, "th"); var td1 = S(t, "td1"); var td2 = S(t, "td2"); var text = S(t, "text");
             var imgs = t.GetProperty("imgs").EnumerateArray().Select(x => x.GetString() ?? "").ToList();
             var perfName = Regex.Match(th, @"Ijrochi:\s*(.+)$").Groups[1].Value.Trim();
@@ -242,10 +247,33 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
             var m = Regex.Match(text, @"^(.+?)::\s*");
             if (m.Success) branch = BranchByName(m.Groups[1].Value);
             var pr = imgs.Select(i => Regex.Match(i, @"pr_(\d)")).FirstOrDefault(x => x.Success);
+            // Иконки карточки оригинала (сверено с index.php):
+            //  у исполнителя: checked.png «Uqidim» (прочитал), checked2.png «Bajardim» (выполнил);
+            //  check.png «TASDIQLANDI»: одна — у аудитора, две — у автора и у аудитора; check_zav.png «Qabul qildim» — заявитель принял.
             var read = imgs.Any(i => i.Contains("/checked"));
-            var full = imgs.Any(i => Regex.IsMatch(i, @"/check\.(png|svg)"));
-            var half = imgs.Any(i => i.Contains("check_half"));
+            var done = imgs.Any(i => i.Contains("/checked2"));
+            var checks = imgs.Count(i => Regex.IsMatch(i, @"/check\.(png|svg)"));
+            var accepted = imgs.Any(i => i.Contains("/check_zav"));
             var closed = S(t, "mode").Contains("mode=3");
+            if (!isNew)
+            {
+                // карточка с оригинала сейчас — источник правды для статуса уже перенесённой задачи
+                var ex = await db.Tasks.FirstAsync(x => x.Id == id, ct);
+                var stamp = Clock.Now;
+                ex.ReadAt = read || done ? ex.ReadAt ?? stamp : null;
+                ex.DoneAt = done ? ex.DoneAt ?? stamp : null;
+                ex.AuditedAt = checks >= 1 ? ex.AuditedAt ?? stamp : null;
+                ex.AuthorConfirmedAt = checks >= 2 ? ex.AuthorConfirmedAt ?? stamp : null;
+                ex.AcceptedAt = accepted ? ex.AcceptedAt ?? stamp : null;
+                ex.ClosedAt = closed ? ex.ClosedAt ?? (ex.DoneAt ?? stamp) : null;
+                ex.DeletedAt = null;
+                if (pr != null) ex.Priority = int.Parse(pr.Groups[1].Value);
+                if (performer is int pf && pf != 0) ex.PerformerId = pf;
+                ex.Deadline = deadline;
+                if (text.Length > 0) ex.Text = text;
+                rep.Add("tasks.updated");
+                continue;
+            }
             var task = new DoskaTask
             {
                 Id = id, Text = text, AuthorId = author.Value, PerformerId = performer.Value, AuditorId = auditor ?? author.Value,
@@ -253,9 +281,12 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
                 Priority = pr != null ? int.Parse(pr.Groups[1].Value) : 2,
                 Category = branch is int b && b != 0 ? TaskCategory.Dorixona : TaskCategory.Ofis, BranchId = branch,
                 ZayavkaId = t.TryGetProperty("zayavka", out var zz) && zz.ValueKind == JsonValueKind.Number ? zz.GetInt32() : null,
-                ReadAt = read ? created.ToDateTime(TimeOnly.MinValue) : null,
-                // check.png у активной задачи = исполнитель выполнил (ждёт подтверждения); закрыты — только из «Yakunlangan»
-                DoneAt = full || half || closed ? Clock.Now : null,
+                ReadAt = read || done ? created.ToDateTime(TimeOnly.MinValue) : null,
+                DoneAt = done ? Clock.Now : null,
+                AuditedAt = checks >= 1 ? Clock.Now : null,
+                AuthorConfirmedAt = checks >= 2 ? Clock.Now : null,
+                AcceptedAt = accepted ? Clock.Now : null,
+                // закрыты — те, что в «Yakunlangan» (mode=3)
                 ClosedAt = closed ? Clock.Now : null
             };
             db.Tasks.Add(task);
@@ -288,9 +319,10 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
             var m = Regex.Match(text, @"^(.+?)::\s*");
             if (m.Success) branch = BranchByName(m.Groups[1].Value);
             var at = deadline.ToDateTime(TimeOnly.MinValue);
+            var created = Date(S(t, "created"))?.ToDateTime(TimeOnly.MinValue) ?? at;
             db.Tasks.Add(new DoskaTask
             {
-                Id = id, Text = text, AuthorId = aid, PerformerId = pid, AuditorId = aid, Deadline = deadline, CreatedAt = at,
+                Id = id, Text = text, AuthorId = aid, PerformerId = pid, AuditorId = aid, Deadline = deadline, CreatedAt = created,
                 Priority = t.TryGetProperty("priority", out var pr) && pr.ValueKind == JsonValueKind.Number ? Math.Clamp(pr.GetInt32(), 1, 3) : 2,
                 Category = branch is int b && b != 0 ? TaskCategory.Dorixona : TaskCategory.Ofis, BranchId = branch,
                 ReadAt = at, DoneAt = at, ClosedAt = at
@@ -299,6 +331,39 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
             if (chat.Length > 0) db.TaskMessages.Add(new TaskMessage { TaskId = id, AuthorId = aid, Text = "[eski saytdan]\n" + chat, CreatedAt = at });
             rep.Add("archive");
             if (++n % 500 == 0) await Save(ct);
+        }
+        await Save(ct);
+    }
+
+    /// doska_open: ID задач, которые на Doska оригинала сейчас открыты (index.php). Все остальные незакрытые задачи
+    /// у нас закрываются: на оригинале они уже выполнены и ушли с доски (в «Yakunlangan» он показывает только последние 30).
+    async Task DoskaOpenAsync(JsonElement arr, Report rep, CancellationToken ct)
+    {
+        var open = arr.EnumerateArray().Select(x => x.GetInt32()).ToHashSet();
+        if (open.Count == 0) { rep.Warn("doska_open bo'sh — o'tkazib yuborildi"); return; }
+        var list = await db.Tasks.Where(x => x.ClosedAt == null && x.DeletedAt == null).ToListAsync(ct);
+        foreach (var t in list.Where(x => !open.Contains(x.Id)))
+        {
+            var at = t.DoneAt ?? t.Deadline.ToDateTime(TimeOnly.MinValue);
+            t.ReadAt ??= at; t.DoneAt ??= at; t.ClosedAt = at;
+            rep.Add("doska_open.closed");
+        }
+        await Save(ct);
+    }
+
+    /// zayavka_open: ID murojaat, которые на оригинале ещё новые (zayavka.php). Остальные «новые» у нас — уже обработаны:
+    /// есть задача с этим murojaat → TASDIQLANDI (2), нет → RAD ETILDI (1).
+    async Task ZayavkaOpenAsync(JsonElement arr, Report rep, CancellationToken ct)
+    {
+        var open = arr.EnumerateArray().Select(x => x.GetInt32()).ToHashSet();
+        var tasks = (await db.Tasks.Where(x => x.ZayavkaId != null).Select(x => new { x.Id, Z = x.ZayavkaId!.Value }).ToListAsync(ct))
+            .GroupBy(x => x.Z).ToDictionary(g => g.Key, g => g.Min(x => x.Id));
+        foreach (var z in await db.Zayavkas.Where(x => x.Status == 0).ToListAsync(ct))
+        {
+            if (open.Contains(z.Id)) continue;
+            if (tasks.TryGetValue(z.Id, out var tid)) { z.Status = 2; z.TaskId = tid; } else z.Status = 1;
+            z.DecidedAt ??= Clock.Now;
+            rep.Add("zayavka_open.closed");
         }
         await Save(ct);
     }
@@ -378,7 +443,19 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
         foreach (var o in arr.EnumerateArray())
         {
             var c = o.GetProperty("c").EnumerateArray().Select(x => x.GetString() ?? "").ToList();
-            if (c.Count < 13 || !int.TryParse(c[0], out var id) || !have.Add(id)) continue;
+            if (c.Count < 13 || !int.TryParse(c[0], out var id)) continue;
+            if (!have.Add(id))
+            {
+                // уже перенесён: на оригинале мог появиться аудит или касса — обновляем только их
+                var am0 = Regex.Match(c[12], @"Auditor:\s*(.+?)(?:\s+Kassir:|$)");
+                var km0 = Regex.Match(c[12], @"Kassir:\s*(.+?)\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})");
+                if (!am0.Success && !km0.Success) continue;
+                var ex = await db.FinOrders.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (ex == null) continue;
+                if (am0.Success && ex.AuditorId == null) { ex.AuditorId = Person(am0.Groups[1].Value); ex.AuditedAt = ex.Date.ToDateTime(TimeOnly.MinValue); rep.Add("orders.updated"); }
+                if (km0.Success && ex.CashierId == null) { ex.CashierId = Person(km0.Groups[1].Value); ex.CashedAt = DateTime.Parse(km0.Groups[2].Value, Inv); rep.Add("orders.updated"); }
+                continue;
+            }
             var doc = Map(docs, c[1], "hujjat", id);
             if (doc == null) { rep.Add("orders.skip"); continue; }
             // "[№NN] Auditor: ИМЯ [Kassir: ИМЯ 2023-07-02 21:10:03]"

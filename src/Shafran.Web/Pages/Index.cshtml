@@ -8,112 +8,77 @@
     var today = Clock.Today;
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.Announcement))
-{
-    <div class="banner"><marquee>@Model.Announcement</marquee></div>
+@section Head {
+<style>
+    /* бегущая строка (E'lon) — как в оригинале */
+    .marquee { width: 70%; overflow: hidden; white-space: nowrap; display: block; margin: 0 auto; background: #ff0000; }
+    .marquee span { display: inline-block; padding-left: 100%; animation: marquee 15s linear infinite; color: blue; font-weight: bold; }
+    @@keyframes marquee { 0% { transform: translate(0, 0); } 100% { transform: translate(-100%, 0); } }
+    a { text-decoration: none; color: navy; }
+    form.lnk { display: inline; margin: 0; }
+    form.lnk button { background: none; border: 0; padding: 0; color: navy; font: inherit; cursor: pointer; }
+    form.lnk button:hover { text-decoration: underline; color: red; }
+</style>
 }
-
-<form method="post" asp-antiforgery="true" action="@Act("")" class="filter">
-    <select name="filtr_id" onchange="this.form.submit()">
-        <option value="VSE">@U.T("BARCHASI")</option>
+<div class="marquee"><span> @Model.Announcement </span></div>
+<br><form enctype="multipart/form-data" name="filtr" method="post" asp-antiforgery="true" action="@Act("")">
+    <select name="filtr_id" size="1" required>
+        <option value="0">@U.T("BARCHASI")</option>
         @foreach (var s in Model.StaffList)
         {
             <option value="@s.Id" selected="@(s.Id == Model.FiltrId)">@s.FullName</option>
         }
     </select>
-    <input type="submit" value="@U.T("Filtr")" />
-</form>
-
-<div class="cats">
-    [ <a href="@Model.CatUrl(0)" class="@(Model.Cat == 0 ? "on" : "")">@U.T("BARCHASI")</a>
-    | <a href="@Model.CatUrl(1)" class="@(Model.Cat == 1 ? "on" : "")">@U.T("Ofis")</a>
-    | <a href="@Model.CatUrl(2)" class="@(Model.Cat == 2 ? "on" : "")">@U.T("Dorixona")</a> ]
-    @if (Model.ProjectName != null) { <b> — @U.T("Loyiha"): @Model.ProjectName</b> }
-</div>
-
-<div class="board">
-@if (Model.Tasks.Count == 0)
-{
-    <p class="empty">@U.T("Yozuvlar yo'q")</p>
-}
+    <input type="submit" value="@U.T("Filtrlash")">
+</form><br><a href="/index.php?mode=1&zaversh=1">[@U.T("Ijrochi tomonidan yakunlangan")]&nbsp;&nbsp;&nbsp;</a>[<a href="@Model.CatUrl(0)"> @U.T("BARCHASI") </a><a href="@Model.CatUrl(1)"> | @U.T("Ofis") </a><a href="@Model.CatUrl(2)"> | @U.T("Dorixona") </a>]
+@if (Model.ProjectName != null) { <b> — @U.T("Loyiha"): @Model.ProjectName</b> }
+<br><br>
 @foreach (var t in Model.Tasks)
 {
-    var overdue = t.ClosedAt == null && t.Deadline < today;
-    var isPerformer = t.PerformerId == me.Id || U.IsAdmin;
+    var isPerformer = t.PerformerId == me.Id;
     var canControl = U.IsAdmin || t.AuthorId == me.Id || t.AuditorId == me.Id;
-    <table class="table_price @(overdue ? "overdue" : "") @(t.ClosedAt != null ? "closed" : "") pr@(t.Priority)" id="t@(t.Id)">
+    var left = t.Deadline.DayNumber - today.DayNumber;
+    // срок: просрочен — красный фон, остался ≤ 1 день — #F08080 (как в оригинале)
+    string? dlBg = left < 0 ? "red" : left <= 1 && t.ClosedAt == null ? "#F08080" : null;
+    <a id="@t.Id"></a>
+    <table class="table_price" width="100%" id="myTable2">
+        <caption> <small><small><font color="orange"> @t.Id</font></small></small> @t.Text <small><small><font color="orange"> @if (t.ZayavkaId != null) { <a href="/zayavka.php?id_zay=@t.ZayavkaId"> (murojaat @t.ZayavkaId) </a> } </font></small></small> </caption>
         <tr>
-            <td colspan="2" class="ttext">
-                <b>@t.Id</b>
-                @if (t.Text.Length > 300)
+            <th width="40%"> @U.T("Ijrochi"): @t.Performer?.FullName
+                @if (t.DoneAt != null) { <img src="/img/checked2.png" width="14" title="@U.T("Bajardim") @Dt(t.DoneAt)"> }
+                else if (t.ReadAt != null) { <img src="/img/checked.png" width="14" title="@U.T("Uqidim") @Dt(t.ReadAt)"> }
+                <br><a href="" onclick="window.open('/upload.php?id=@t.Id&lang=@U.Lang', 'name','width=600,height=400');return false;"><img src="/img/skrepka0.png" width="13" title="@U.T("Faylni biriktirish")"></a>
+                @foreach (var f in t.Files) { <small><a href="/file.php?id=@f.Id" target="_blank">@f.FileName</a></small> }
+                @if (isPerformer && t.ClosedAt == null)
                 {
-                    <span class="short">@(t.Text[..300])… <a href="#" onclick="this.parentNode.style.display='none';this.parentNode.nextElementSibling.style.display='inline';return false;">»</a></span>
-                    <span class="full" style="display:none">@t.Text</span>
+                    <br>
+                    @if (t.ReadAt == null) { <form method="post" class="lnk" asp-antiforgery="true" action="@Act("read")"><input type="hidden" name="id" value="@t.Id"><button>@U.T("Uqidim")</button></form> }
+                    @if (t.DoneAt == null) { <text> </text><form method="post" class="lnk" asp-antiforgery="true" action="@Act("done")"><input type="hidden" name="id" value="@t.Id"><button>@U.T("Bajardim")</button></form> }
                 }
-                else { <span>@t.Text</span> }
-                @if (t.ZayavkaId != null) { <a href="/zayavka.php?id_zay=@t.ZayavkaId">(murojaat @t.ZayavkaId)</a> }
-                @if (canControl && t.ClosedAt == null) { <a href="/doska_edit.php?id=@t.Id" title="@U.T("Tahrirlash")"><img src="/img/edit.svg" width="13" alt="edit" /></a> }
-            </td>
-        </tr>
-        <tr><td colspan="2">@U.T("Ijrochi"): <b>@t.Performer?.FullName</b></td></tr>
-        <tr><td colspan="2" class="@(overdue ? "red" : "")">@U.T("Muddat"): @D(t.Deadline)</td></tr>
-        <tr><td colspan="2">@U.T("Kiritildi"): @D(t.CreatedAt) @U.T("Muallif"): @t.Author?.FullName</td></tr>
-        <tr><td colspan="2">@U.T("Auditor"): @t.Auditor?.FullName</td></tr>
-        @if (t.Requester != null) { <tr><td colspan="2">@t.Requester.FullName</td></tr> }
-        @if (t.Files.Count > 0)
-        {
-            <tr><td colspan="2" class="files">
-                @foreach (var f in t.Files) { <a href="/file.php?id=@f.Id" target="_blank">@f.FileName</a> }
-            </td></tr>
-        }
-        <tr class="icons">
-            <th width="40%">
-                <img src="/img/@(t.ReadAt != null ? "checked" : "unchecked").svg" title="@U.T("Uqidim") @Dt(t.ReadAt)" />
-                <a href="#" onclick="window.open('/upload.php?id=@t.Id&lang=@U.Lang', 'name','width=600,height=400');return false;">
-                    <img src="/img/skrepka@(t.Files.Count > 0 ? 1 : 0).svg" title="@U.T("Faylni biriktirish")" />
-                </a>
             </th>
-            <td width="25%">
-                <img src="/img/@(t.ClosedAt != null ? "check" : t.DoneAt != null ? "check_half" : "check_none").svg"
-                     title="@(t.ClosedAt != null ? U.T("TASDIQLANDI") + " " + Dt(t.ClosedAt) : t.DoneAt != null ? U.T("Ijrochi bajardi") + " " + Dt(t.DoneAt) : "")" />
+            <td width="25%"> @U.T("Muddat"): @if (dlBg != null) { <b style="background:@dlBg">@D(t.Deadline)</b> } else { @D(t.Deadline) } <br> <small>@U.T("Kiritildi"): @D(t.CreatedAt) </small></td>
+            <td width="25%"> @U.T("Muallif"): @t.Author?.FullName @if (t.AuthorConfirmedAt != null) { <img src="/img/check.png" width="14" title="TASDIQLANDI"> } <br>
+                @U.T("Auditor"): @t.Auditor?.FullName @if (t.AuditedAt != null) { <img src="/img/check.png" width="14" title="TASDIQLANDI"> } <br>
+                @if (canControl && t.ClosedAt == null)
+                {
+                    <form method="post" class="lnk" asp-antiforgery="true" action="@Act("confirm")" onsubmit="return confirm('Ishonchiz komilmi?')"><input type="hidden" name="id" value="@t.Id"><button> @U.T("Bajarildi") </button></form><br>
+                    <form method="post" class="lnk" asp-antiforgery="true" action="@Act("delete")" onsubmit="return confirm('Ishonchiz komilmi?')"><input type="hidden" name="id" value="@t.Id"><button> @U.T("O'chirish")</button></form> <br>
+                    <a href="/doska_edit.php?conf=adm_edit_data&id=@t.Id"> @U.T("O'zgartirish") <br></a><br>
+                }
+                else if (canControl && t.ClosedAt != null)
+                {
+                    <form method="post" class="lnk" asp-antiforgery="true" action="@Act("return")" onsubmit="return confirm('Ishonchiz komilmi?')"><input type="hidden" name="id" value="@t.Id"><button> @U.T("Qaytarish") </button></form><br><br>
+                }
+                @if (t.Requester != null)
+                {
+                    <text> @t.Requester.FullName </text>
+                    @if (t.AcceptedAt != null) { <img src="/img/check_zav.png" width="14" title="Qabul qildim"> }
+                    else if (t.RequesterId == me.Id && t.DoneAt != null && t.ClosedAt == null) { <form method="post" class="lnk" asp-antiforgery="true" action="@Act("accept")"><input type="hidden" name="id" value="@t.Id"><button>Qabul qildim</button></form> }
+                    <br>
+                }
             </td>
-            <td width="10%"><img src="/img/pr_@(t.Priority).svg" title="@U.T("Ustuvorlik")" /></td>
-            <td>
-                <a href="#" onclick="window.open('/chat.php?id=@t.Id', 'name','Toolbar=no,location=no,width=600,height=400');return false;">
-                    <img src="/img/chat.svg" title="@U.T("Chat")" />
-                </a>
-            </td>
+            <td width="10%"> <img src="/img/pr_@(t.Priority).png" width="20" title="@U.T("Ustuvorlik")"><br><br><a href="" onclick="window.open('/chat.php?id=@t.Id', 'name','Toolbar=no,location=no,width=600,height=400');return false;"><img src="/img/chat.png" height="14" width="16"></a> <small></small><br><br><a href="" onclick="window.open('/project_add.php?id=@t.Id', 'name','Toolbar=no,location=no,width=600,height=400');return false;"> <img src="/img/project_add.png" height="17" title="Loyiha + "></a> </td>
         </tr>
-        <tr class="actions"><td colspan="4">
-            @if (isPerformer && t.ReadAt == null && t.ClosedAt == null)
-            {
-                <form method="post" asp-antiforgery="true" action="@Act("read")"><input type="hidden" name="id" value="@t.Id" /><button>@U.T("Uqidim")</button></form>
-            }
-            @if (isPerformer && t.DoneAt == null && t.ClosedAt == null)
-            {
-                <form method="post" asp-antiforgery="true" action="@Act("done")"><input type="hidden" name="id" value="@t.Id" /><button>@U.T("Bajardim")</button></form>
-            }
-            @if (canControl && t.ClosedAt == null)
-            {
-                <form method="post" asp-antiforgery="true" action="@Act("confirm")"><input type="hidden" name="id" value="@t.Id" /><button class="ok">@U.T("Tasdiqlash")</button></form>
-            }
-            @if (canControl && (t.DoneAt != null || t.ClosedAt != null))
-            {
-                <form method="post" asp-antiforgery="true" action="@Act("return")"><input type="hidden" name="id" value="@t.Id" /><button class="no">@U.T("Qaytarish")</button></form>
-            }
-            @if (canControl && t.ClosedAt == null)
-            {
-                <form method="post" asp-antiforgery="true" action="@Act("delete")" data-q="@U.T("Vazifa o'chirilsinmi?")" onsubmit="return confirm(this.dataset.q)"><input type="hidden" name="id" value="@t.Id" /><button class="no">@U.T("O'chirish")</button></form>
-                <form method="post" asp-antiforgery="true" action="@Act("priority")">
-                    <input type="hidden" name="id" value="@t.Id" />
-                    <select name="priority" onchange="this.form.submit()" title="@U.T("Ustuvorlik")">
-                        <option value="1" selected="@(t.Priority == 1)">@U.T("Yuqori")</option>
-                        <option value="2" selected="@(t.Priority == 2)">@U.T("O'rta")</option>
-                        <option value="3" selected="@(t.Priority == 3)">@U.T("Past")</option>
-                    </select>
-                </form>
-            }
-        </td></tr>
     </table>
+    <br>
 }
-</div>

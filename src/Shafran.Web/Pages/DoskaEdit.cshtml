@@ -18,5 +18,5 @@
             <option value="2" selected="@(t.Category == TaskCategory.Dorixona)">@U.T("Dorixona")</option></select></td></tr>
         <tr><td>@U.T("Loyiha")</td><td><select name="project_id"><option value="">—</option>@foreach (var p in Model.ProjectList) { <option value="@p.Id" selected="@(p.Id == t.ProjectId)">@p.Name</option> }</select></td></tr>
     </table>
-    <input type="submit" value="@U.T("Saqlash")" /> <a href="/index.php#t@(t.Id)">@U.T("Bekor qilish")</a>
+    <input type="submit" value="@U.T("Saqlash")" /> <a href="/index.php#@(t.Id)">@U.T("Bekor qilish")</a>
 </form>

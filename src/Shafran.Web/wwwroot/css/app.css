@@ -1,0 +1,59 @@
+/* Наши дополнительные стили (страниц, которых нет 1:1 в оригинале). Оригинальные стили — css/my.css, doska.css, userlist.css, menu.css */
+h3 { margin: 6px 0 12px; color: #1876c6; font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; }
+h4 { margin: 14px 0 6px; }
+div.banner { background: #fff7d6; border: 1px solid #f0d77a; padding: 4px 8px; margin-bottom: 10px; font-weight: 600; color: #991199; }
+.filter, .form { margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.form-table td { padding: 4px 8px 4px 0; vertical-align: top; }
+button:disabled { opacity: .5; cursor: wait; }
+button.ok, .btn.ok { background: #5cb85c; border-color: #4cae4c; } button.no { background: #d9534f; border-color: #d43f3a; }
+button.link { background: none; border: none; color: #d9534f; padding: 0 4px; }
+form.inline { display: inline; margin: 0; }
+.btn { display: inline-block; padding: 3px 10px; background: #337AB7; color: #fff; border-radius: 3px; font-size: 12px; }
+.btn:hover { color: #fff; text-decoration: none; background: #286090; }
+.cats { margin: 6px 0 12px; } .cats a.on { font-weight: 700; color: #000; }
+.ok, .msg-ok { color: #3c763d; font-weight: 600; } .err, .error, .red { color: #c0392b; font-weight: 600; }
+.note { background: #eef5fb; border-left: 4px solid #337AB7; padding: 6px 10px; }
+.empty { color: #777; }
+ul.warn { color: #8a6d3b; }
+pre.code { background: #f5f5f5; border: 1px solid #ddd; padding: 8px; max-height: 220px; overflow: auto; font: 11px/1.4 Menlo, Consolas, monospace; white-space: pre-wrap; }
+
+/* Таблицы — полосы #E5E5E5 как на оригинале */
+table.grid { border-collapse: collapse; background: #fff; margin-bottom: 14px; }
+table.grid th, table.grid td { border: 1px solid #d5d5d5; padding: 4px 8px; }
+table.grid th { background: #337AB7; color: #fff; text-align: left; white-space: nowrap; font-weight: 600; }
+table.grid th a { color: #fff; }
+table.grid tbody tr:nth-child(even) { background: #E5E5E5; }
+table.grid tbody tr:hover { background: #d9e8f5; }
+table.grid tfoot td, table.grid tfoot th { background: #f5f5f5; color: #222; }
+table.grid.small td, table.grid.small th { padding: 2px 5px; font-size: 12px; }
+table.grid tr.unaudited td { color: #8a6d3b; }
+table.grid tr.fired td { color: #999; }
+table.grid tr.editing td { background: #fff8e1; }
+table.users td { font-size: 12px; white-space: nowrap; }
+.num { text-align: right; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+.scroll-x { overflow-x: auto; }
+th.sun { color: #ffdddd; } td.work { background: #e8f5ec; }
+table.sortable th { cursor: pointer; }
+
+/* Отметка прихода/ухода */
+.checkin-box { border: 2px solid #1876c6; padding: 10px 14px; margin-bottom: 14px; max-width: 520px; display: flex; flex-direction: column; gap: 8px; }
+.checkin-box button { font-size: 15px; padding: 8px 22px; margin-right: 8px; }
+.checkin-box .small { color: #666; font-size: 12px; }
+
+/* Popup (чат, файлы) */
+body.popup { background: #fff; padding: 8px; font-family: 'Open Sans', Arial, sans-serif; font-size: 13px; }
+.chat .msgs { height: 280px; overflow-y: auto; border: 1px solid #dde2e7; padding: 6px; margin: 6px 0; }
+.chat .msg { margin-bottom: 8px; padding: 4px 8px; background: #f4f6f8; border-radius: 6px; max-width: 85%; }
+.chat .msg.mine { background: #e8f5ec; margin-left: auto; }
+.chat .who { font-weight: 700; } .chat .when { color: #888; font-size: 11px; }
+.chat form { display: flex; gap: 6px; } .chat input[type=text] { flex: 1; }
+
+/* Вход */
+.login-box { max-width: 300px; margin: 12vh auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.08); text-align: center; }
+.login-box form { display: flex; flex-direction: column; gap: 10px; }
+.login-logo { height: 60px; margin-bottom: 10px; }
+
+/* Логи */
+pre.logs { background: #111; color: #ddd; padding: 10px; font: 12px/1.45 Menlo, Consolas, monospace; overflow-x: auto; white-space: pre-wrap; max-height: 75vh; overflow-y: auto; }
+pre.logs .red { color: #ff6b6b; } pre.logs .warn { color: #ffd166; } pre.logs .stack { color: #999; }

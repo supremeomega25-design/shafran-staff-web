@@ -11,11 +11,13 @@ namespace Shafran.Web.Pages;
 /// stat_author / stat_perfomer / stat_perfomer_ready / stat_perfomer_noready — переходы со stat.php
 public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
 {
-    /// Новое имя: старая cookie "filtr_id" со значением 0 (раньше = «все») теперь означала бы admin (ID 0)
+    /// Старая cookie фильтра (раньше фильтр запоминался). Оригинал фильтр НЕ запоминает — cookie только удаляем.
     public const string FilterCookie = "doska_filtr";
 
     [BindProperty(SupportsGet = true, Name = "mode")] public int Mode { get; set; }
     [BindProperty(SupportsGet = true, Name = "cat")] public int Cat { get; set; }
+    /// mode=1&zaversh=1 — «Ijrochi tomonidan yakunlangan»: исполнитель выполнил, задача ещё не закрыта
+    [BindProperty(SupportsGet = true, Name = "zaversh")] public int Zaversh { get; set; }
     [BindProperty(SupportsGet = true, Name = "project_id")] public int? ProjectId { get; set; }
     [BindProperty(SupportsGet = true, Name = "stat_author")] public int? StatAuthor { get; set; }
     [BindProperty(SupportsGet = true, Name = "stat_perfomer")] public int? StatPerformer { get; set; }
@@ -31,23 +33,22 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
 
     public async Task OnGetAsync()
     {
-        FiltrId = int.TryParse(Request.Cookies[FilterCookie], out var f) ? f : null;
+        // как в оригинале: фильтр действует только в ответе на «Filtrlash» (у нас — POST → GET с ?filtr_id=)
+        if (Request.Cookies.ContainsKey(FilterCookie)) Response.Cookies.Delete(FilterCookie);
+        FiltrId = StaffFilter.ParseStaff(Request.Query["filtr_id"]);
         await LoadAsync();
     }
 
-    /// POST index.php {filtr_id} — фильтр по сотруднику (запоминается)
-    public async Task<IActionResult> OnPostAsync(string? filtr_id)
+    /// POST index.php {filtr_id} — фильтр по исполнителю (Ijrochi), 0 = BARCHASI. Не запоминается, как в оригинале.
+    public IActionResult OnPost(string? filtr_id)
     {
-        await Task.CompletedTask;
-        if (int.TryParse(filtr_id, out var fid))
-            Response.Cookies.Append(FilterCookie, fid.ToString(), new CookieOptions { HttpOnly = true, Expires = DateTimeOffset.UtcNow.AddDays(30) });
-        else Response.Cookies.Delete(FilterCookie);
-        return Redirect(BackUrl());
+        var back = BackUrl();
+        return StaffFilter.ParseStaff(filtr_id) is int fid ? Redirect(back + (back.Contains('?') ? "&" : "?") + "filtr_id=" + fid) : Redirect(back);
     }
 
     async Task LoadAsync()
     {
-        StaffList = await Db.Staff.AsNoTracking().Where(x => x.IsActive && x.Access != AccessLevel.Mijoz).OrderBy(x => x.FullName).ToListAsync();
+        StaffList = await FilterLists.StaffAsync(Db, U);
         Announcement = await Db.Announcements.Where(x => x.Scope == "doska").Select(x => x.Text).FirstOrDefaultAsync();
 
         var q = Db.Tasks.AsNoTracking()
@@ -65,6 +66,7 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
         var today = Clock.Today;
         q = Mode switch
         {
+            1 when Zaversh == 1 => q.Where(x => x.ClosedAt == null && x.DoneAt != null),
             2 => q.Where(x => x.ClosedAt == null && x.ReadAt == null),
             3 => q.Where(x => x.ClosedAt != null),
             4 => q.Where(x => x.ClosedAt == null && x.Deadline < today),
@@ -83,7 +85,7 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
         if (StatPerformerNoReady is int sn) q = q.Where(x => x.PerformerId == sn && x.ReadAt == null);
 
         if (FiltrId is int fi)
-            q = q.Where(x => x.PerformerId == fi || x.AuthorId == fi || x.AuditorId == fi);
+            q = q.Where(x => x.PerformerId == fi);   // оригинал фильтрует по исполнителю (Ijrochi)
 
         Tasks = await q.OrderByDescending(x => x.Id).Take(Mode == 3 ? 1000 : 5000).ToListAsync();
     }
@@ -123,8 +125,21 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
         var t = await Find(id);
         if (t == null) return NotFound();
         if (!CanControl(t)) return Denied();
-        t.DoneAt ??= Clock.Now;
+        // Bajarildi: задача закрывается (уходит в «Yakunlangan»); галочки TASDIQLANDI — у того, кто подтвердил
+        if (t.AuthorId == Me.Id) t.AuthorConfirmedAt ??= Clock.Now;
+        if (t.AuditorId == Me.Id || U.IsAdmin) t.AuditedAt ??= Clock.Now;
         t.ClosedAt = Clock.Now;
+        await Db.SaveChangesAsync();
+        return Redirect(BackUrl(id));
+    }
+
+    /// Qabul qildim — заявитель (заведующий аптеки) принял выполненную работу
+    public async Task<IActionResult> OnPostAcceptAsync(int id)
+    {
+        var t = await Find(id);
+        if (t == null) return NotFound();
+        if (t.RequesterId != Me.Id && !U.IsAdmin) return Denied();
+        t.AcceptedAt ??= Clock.Now;
         await Db.SaveChangesAsync();
         return Redirect(BackUrl(id));
     }
@@ -170,10 +185,11 @@ public class IndexModel(AppDb db, UserCtx u) : AppPage(db, u)
         var cat = Request.Query["cat"].ToString();
         var parts = new List<string>();
         if (mode.Length > 0) parts.Add("mode=" + Uri.EscapeDataString(mode));
+        if (Request.Query["zaversh"].ToString() is { Length: > 0 } zv) parts.Add("zaversh=" + Uri.EscapeDataString(zv));
         if (cat.Length > 0) parts.Add("cat=" + Uri.EscapeDataString(cat));
         foreach (var k in new[] { "project_id", "stat_author", "stat_perfomer", "stat_perfomer_ready", "stat_perfomer_noready" })
             if (Request.Query[k].ToString() is { Length: > 0 } v) parts.Add(k + "=" + Uri.EscapeDataString(v));
-        return "/index.php" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "") + (anchor != null ? "#t" + anchor : "");
+        return "/index.php" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "") + (anchor != null ? "#" + anchor : "");
     }
 
     /// Ссылка на вкладку категории с сохранением режима

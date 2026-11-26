@@ -1,18 +1,18 @@
-@* Селекты фильтра {filtr_id, filtr_fil} как в оригинале (VSE / VSE_APT) *@
+@* Селекты фильтра {filtr_id, filtr_fil} как в оригинале: 0 = Xamma xodimlar; VSE = Xamma filiallar; VSE_APT = Xamma dorixonalar *@
 @model (Shafran.Web.Pages.StaffFilter F, List<Staff> Staff, List<Branch> Branches)
 @{ var f = Model.F; }
 @if (U.Level <= 4)
 {
-    <select name="filtr_id">
-        <option value="@StaffFilter.All">@U.T("BARCHASI")</option>
+    <select name="filtr_id" size="1" required>
+        <option value="@StaffFilter.AllStaff">@U.T("Xamma xodimlar")</option>
         @foreach (var s in Model.Staff) { <option value="@s.Id" selected="@(f.Id == s.Id)">@s.FullName</option> }
     </select>
 }
 @if (U.IsManager)
 {
-    <select name="filtr_fil">
-        <option value="@StaffFilter.All">@U.T("BARCHASI")</option>
-        <option value="@StaffFilter.AllApt" selected="@f.AptOnly">@U.T("Barcha aptekalar")</option>
+    <select name="filtr_fil" size="1" required>
+        <option value="@StaffFilter.All">@U.T("Xamma filiallar")</option>
+        <option value="@StaffFilter.AllApt" selected="@f.AptOnly">@U.T("Xamma dorixonalar")</option>
         @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(f.Fil == b.Id)">@b.Name</option> }
     </select>
 }

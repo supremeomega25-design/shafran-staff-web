@@ -78,6 +78,6 @@ public class DoskaNewModel(AppDb db, UserCtx u, IConfiguration cfg, IWebHostEnvi
             Db.TaskFiles.Add(new TaskFile { TaskId = t.Id, FileName = name, StoredName = stored, UploadedById = Me.Id, CreatedAt = Clock.Now });
         }
         await Db.SaveChangesAsync();
-        return Redirect("/index.php#t" + t.Id);
+        return Redirect("/index.php#" + t.Id);
     }
 }

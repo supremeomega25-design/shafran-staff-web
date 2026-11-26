@@ -19,7 +19,7 @@
         @if (z.Status != 0)
         {
             <tr><td colspan="2"><b>@St(z.Status)</b> @Dt(z.DecidedAt)
-                @if (z.TaskId != null) { <text> → </text><a href="/index.php#t@(z.TaskId)">@U.T("vazifa") @z.TaskId</a> }</td></tr>
+                @if (z.TaskId != null) { <text> → </text><a href="/index.php#@(z.TaskId)">@U.T("vazifa") @z.TaskId</a> }</td></tr>
         }
         else if (U.IsManager)
         {

@@ -1,30 +1,49 @@
 @page "/timesheet.php"
 @model TimesheetModel
-@{ ViewData["Title"] = U.T("Timesheet"); }
-<h3>@U.T("Timesheet") @Model.Month.ToString("MM.yyyy")</h3>
-<form method="get" class="form">
-    <input type="month" name="month" value="@Model.Month.ToString("yyyy-MM")" />
-    <select name="fil"><option value="">@U.T("BARCHASI")</option>@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.Fil)">@b.Name</option> }</select>
-    <input type="submit" value="@U.T("Filtr")" />
+@{
+    ViewData["Title"] = "Timesheet";
+    // выходные (суббота, воскресенье) — фон #FFA07A, как в оригинале
+    string? Bg(DateOnly d) => d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "#FFA07A" : null;
+}
+@section Head {
+<style>
+    .table1 { margin-bottom: 18px; padding: 0; font-size: 13px; border: 4px solid #dddddd; border-spacing: 0; border-collapse: separate; border-radius: 5px; color: #666666; font-family: Arial; }
+    .table1 th, .table1 td { padding: 5px; line-height: 18px; text-align: center; }
+    .table1 th { border-bottom: 2px solid #dddddd; padding-top: 5px; font-weight: bold; vertical-align: middle; color: black; }
+    .table1 td { vertical-align: top; border-top: 1px solid #dddddd; }
+    .table1 th + th, .table1 td + td, .table1 th + td { border-left: 1px solid #dddddd; }
+</style>
+}
+<form enctype="multipart/form-data" name="filtr" method="post" action="/timesheet.php" asp-antiforgery="true">
+    <partial name="_StaffFilter" model="(Model.F, Model.StaffList, Model.FilterBranches)" />
+    <input type="date" name="filtr_date1" value="@D(Model.Month)">
+    <input type="submit" value="@U.T("Filtrlash")">
 </form>
-<div class="scroll-x">
-<table class="grid small">
-    <thead><tr><th>@U.T("Xodim")</th>@foreach (var d in Model.Days) { <th class="@(d.DayOfWeek == DayOfWeek.Sunday ? "sun" : "")">@d.Day</th> }<th>Kun</th><th>Soat</th></tr></thead>
-    <tbody>
+<h2> Xodimlar ishlagan soatlar jadvali  (@Model.Month.ToString("MM.yyyy")) </h2>
+<small><span style="background:#FF6347">&nbsp;&nbsp;&nbsp;&nbsp;</span> — Ketdi belgilanmagan, bu smena soati hisoblanmadi. Kelgan/ketgan vaqt — katak ustiga sichqonchani olib boring.</small><br><br>
+<table class="table1">
+    <tr>
+        <th> Filial </th>
+        <th style="border-right: 4px solid #dddddd"> Xodim </th>
+        @foreach (var d in Model.Days) { <th style="align: center; width; 15px;" bgcolor="@Bg(d)"> @d.Day </th> }
+        <th style="border-left: 4px solid #dddddd; aligh: center"> Jami </th>
+        <th style="border-left: 4px solid #dddddd; aligh: center"> Jarima </th>
+    </tr>
     @foreach (var r in Model.Rows)
     {
         <tr>
-            <td class="nowrap">@r.Name</td>
+            <td style="text-align: left" nowrap> @r.Branch </td>
+            <td style="border-right: 4px solid #dddddd; text-align: left" nowrap> <a href="/staff_log.php?user_id1=@r.StaffId"> @r.Name </a></td>
             @foreach (var d in Model.Days)
             {
-                var has = r.Hours.TryGetValue(d, out var h);
-                var isOpen = r.Open.Contains(d);
-                <td class="num @(has || isOpen ? "work" : "")" title="@(r.Span.TryGetValue(d, out var sp) ? sp : "")">@(has ? h.ToString("0.#") : "")@(isOpen ? "?" : "")</td>
+                var has = r.Minutes.TryGetValue(d, out var m);
+                var note = r.Notes.GetValueOrDefault(d);
+                var missing = r.Missing.Contains(d);
+                @* подсказка — точные приход и уход; день, где «Ketdi» не отмечен, — красный «—» (часы не засчитаны) *@
+                <td style="text-align: right" bgcolor="@(missing ? "#FF6347" : Bg(d))" title="@note">@if (has) { if (m > 0 || !missing) { <text> @TimesheetModel.Hm(m)@(missing ? "+" : "") </text> } else { <text> — </text> } } </td>
             }
-            <td class="num">@r.DaysWorked</td>
-            <td class="num"><b>@r.Total.ToString("0.#")</b></td>
+            <td style="border-left: 4px solid #dddddd; text-align: right"><font color="blue"> @TimesheetModel.Hm(r.Total) </font></td>
+            <td style="border-left: 4px solid #dddddd; text-align: right"><font color="blue"> @r.Fine.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) </font></td>
         </tr>
     }
-    </tbody>
 </table>
-</div>

@@ -5,7 +5,7 @@ using Shafran.Web.Services;
 
 namespace Shafran.Web.Pages;
 
-/// staff_log.php — Davomat jurnali. Фильтр POST {filtr_id, filtr_fil, filtr_date1, filtr_date2} (VSE / VSE_APT как в оригинале).
+/// staff_log.php — Davomat jurnali. Фильтр POST {filtr_id (0 = все), filtr_fil (VSE / VSE_APT / ID), filtr_date1, filtr_date2} как в оригинале.
 /// Отметка через сайт (вместо Telegram-бота): POST ?handler=mark {action 1|2, lat, lng, acc} → проверка геозоны филиала.
 public class StaffLogModel(AppDb db, UserCtx u, Attendance att) : AppPage(db, u)
 {
@@ -13,6 +13,7 @@ public class StaffLogModel(AppDb db, UserCtx u, Attendance att) : AppPage(db, u)
     public List<Staff> StaffList { get; set; } = new();
     public List<Branch> Branches { get; set; } = new();
     public List<StaffLog> Rows { get; set; } = new();
+    public List<(DateOnly Day, List<StaffLog> Logs)> Days { get; set; } = new();
     public StaffLog? Last { get; set; }
     public double Radius => att.Radius;
     [TempData] public string? Msg { get; set; }
@@ -20,19 +21,22 @@ public class StaffLogModel(AppDb db, UserCtx u, Attendance att) : AppPage(db, u)
 
     public async Task OnGetAsync()
     {
-        F = StaffFilter.FromQuery(Request.Query, 0);
-        if (!Request.Query.ContainsKey("filtr_date1")) F = F with { D1 = Clock.Today };
+        F = StaffFilter.FromQuery(Request.Query, 0);   // по умолчанию — сегодня, как в оригинале
+        // ссылка из timesheet.php: ?user_id1=ID — этот сотрудник с 1-го числа месяца по сегодня (как в оригинале)
+        if (int.TryParse(Request.Query["user_id1"], out var uid1) && uid1 != 0)
+            F = F with { Id = uid1, D1 = new DateOnly(Clock.Today.Year, Clock.Today.Month, 1), D2 = Clock.Today };
         F = F.Restrict(U);
-        var sq = Db.Staff.AsNoTracking().Where(x => x.IsActive && x.Access != AccessLevel.Mijoz);
-        if (U.Level == 4) { var br = Me.BranchId; sq = sq.Where(x => x.BranchId == br); }
-        StaffList = await sq.OrderBy(x => x.FullName).ToListAsync();
-        Branches = await Db.Branches.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Id).ToListAsync();
+        StaffList = await FilterLists.StaffAsync(Db, U);
+        Branches = await FilterLists.BranchesAsync(Db);
         var from = F.D1.ToDateTime(TimeOnly.MinValue); var to = F.D2.AddDays(1).ToDateTime(TimeOnly.MinValue);
         var q = Db.StaffLogs.AsNoTracking().Include(x => x.Staff).Include(x => x.Branch).Where(x => x.Time >= from && x.Time < to);
         if (F.Id is int id) q = q.Where(x => x.StaffId == id);
         if (F.Fil is int fil) q = q.Where(x => x.BranchId == fil || (x.BranchId == null && x.Staff!.BranchId == fil));
         else if (F.AptOnly) q = q.Where(x => x.BranchId != 0);
-        Rows = await q.OrderByDescending(x => x.Time).Take(3000).ToListAsync();
+        Rows = await q.OrderByDescending(x => x.Time).ThenByDescending(x => x.Id).Take(5000).ToListAsync();
+        // как в оригинале: отдельная таблица на каждый день (новые дни сверху), внутри дня — по времени
+        Days = Rows.GroupBy(x => DateOnly.FromDateTime(x.Time)).OrderByDescending(g => g.Key)
+            .Select(g => (g.Key, g.OrderBy(x => x.Time).ThenBy(x => x.Id).ToList())).ToList();
         Last = await att.LastTodayAsync(Me.Id);
     }
 

@@ -16,7 +16,7 @@ public class StatModel(AppDb db, UserCtx u) : AppPage(db, u)
     public async Task OnGetAsync(int? fil)
     {
         Fil = fil;
-        Branches = await Db.Branches.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync();
+        Branches = await FilterLists.BranchesAsync(Db);
         var sq = Db.Staff.AsNoTracking().Where(x => x.IsActive && x.Access != AccessLevel.Mijoz);
         if (fil != null) sq = sq.Where(x => x.BranchId == fil);
         if (!U.IsManager) { var me = Me.Id; sq = sq.Where(x => x.Id == me); }

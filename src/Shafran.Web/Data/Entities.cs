@@ -97,8 +97,12 @@ public class DoskaTask
     public DateTime? ReadAt { get; set; }
     /// Ijrochi tomonidan yakunlangan — исполнитель выполнил
     public DateTime? DoneAt { get; set; }
-    /// Аудитор подтвердил выполнение (зелёная галочка у аудитора)
+    /// Аудитор подтвердил (check.png «TASDIQLANDI» после «Auditor:»)
     public DateTime? AuditedAt { get; set; }
+    /// Автор подтвердил (check.png «TASDIQLANDI» после «Muallif:»)
+    public DateTime? AuthorConfirmedAt { get; set; }
+    /// Заявитель (заведующий) принял работу (check_zav.png «Qabul qildim»)
+    public DateTime? AcceptedAt { get; set; }
     /// Bajarildi — закрыта (Yakunlangan)
     public DateTime? ClosedAt { get; set; }
     /// O'chirish — удалена

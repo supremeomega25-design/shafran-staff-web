@@ -117,6 +117,10 @@ public static class Seed
         finally { await db.Database.CloseConnectionAsync(); }
 
         await db.Database.EnsureCreatedAsync();
+        // Новые необязательные колонки — добавляем к существующей базе без пересоздания (перенесённые данные сохраняются)
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE \"Tasks\" ADD COLUMN IF NOT EXISTS \"AuthorConfirmedAt\" timestamp without time zone NULL;" +
+            "ALTER TABLE \"Tasks\" ADD COLUMN IF NOT EXISTS \"AcceptedAt\" timestamp without time zone NULL;");
         if (!await db.Meta.AnyAsync(x => x.Key == "schema"))
         {
             db.Meta.Add(new AppMeta { Key = "schema", Value = SchemaVersion });

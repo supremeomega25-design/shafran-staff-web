@@ -42,6 +42,6 @@ public class DoskaEditModel(AppDb db, UserCtx u) : AppPage(db, u)
         t.Category = cat == 2 ? TaskCategory.Dorixona : TaskCategory.Ofis;
         t.ProjectId = project_id;
         await Db.SaveChangesAsync();
-        return Redirect("/index.php#t" + t.Id);
+        return Redirect("/index.php#" + t.Id);
     }
 }

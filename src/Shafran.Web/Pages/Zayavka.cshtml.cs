@@ -29,7 +29,7 @@ public class ZayavkaModel(AppDb db, UserCtx u) : AppPage(db, u)
         {
             One = true;
             Rows = await q.Where(x => x.Id == id).ToListAsync();
-            return Rows.Count == 0 ? Denied() : Page();
+            return Page(); // как в оригинале: несуществующая заявка — пустая страница, не 403
         }
         All = all == 1;
         if (!All) q = q.Where(x => x.Status == 0);
