@@ -4,9 +4,9 @@
 <div class="checkin-box">
     <div>@U.T("Bugun"): @if (last == null) { <b>@U.T("belgi yo'q")</b> } else { <b>@(last.Action == 1 ? U.T("Keldi") : U.T("Ketdi"))</b> <span>@last.Time.ToString("HH:mm") — @last.Branch?.Name</span> }</div>
     <form method="post" asp-page-handler="mark" asp-antiforgery="true" id="checkin">
-        <input type="hidden" name="lat" /><input type="hidden" name="lng" /><input type="hidden" name="acc" />
-        <button type="button" data-a="1" class="ok">@U.T("Keldim")</button>
-        <button type="button" data-a="2" class="no">@U.T("Ketdim")</button>
+        <input type="hidden" name="lat" /><input type="hidden" name="lng" /><input type="hidden" name="acc" /><input type="hidden" name="photo" />
+        <button type="button" data-a="1" data-selfie="@(Model.Selfie1 ? 1 : 0)" class="ok">@U.T("Keldim")</button>
+        <button type="button" data-a="2" data-selfie="@(Model.Selfie2 ? 1 : 0)" class="no">@U.T("Ketdim")</button>
         <input type="hidden" name="action" />
     </form>
     <div id="geo" class="small">@U.T("Joylashuv tekshiriladi, filialdan") @Model.Radius.ToString("0") m @U.T("ichida bo'lish kerak").</div>
@@ -22,7 +22,28 @@
         <input type="submit" value="@U.T("Filtrlash")">
     </form>
 }
-<br><h2> @U.T("Xodimlar tashrifi jurnali") </h2>
+@* окно камеры для селфи (открывается только если селфи включено в settings.php) *@
+<div id="selfie" class="selfie" hidden>
+    <div class="selfie-box">
+        <div class="selfie-title">@U.T("Selfi")</div>
+        <video id="selfie-video" playsinline autoplay muted></video>
+        <div id="selfie-info" class="selfie-info"></div>
+        <div class="selfie-btns">
+            <button type="button" id="selfie-shot" class="ok" disabled>📸 @U.T("Suratga olish")</button>
+            <button type="button" id="selfie-cancel" class="no">@U.T("Bekor qilish")</button>
+        </div>
+    </div>
+</div>
+
+<br><h2> @U.T(Model.OnlySuspicious ? "Shubhali belgilar" : "Xodimlar tashrifi jurnali") </h2>
+@if (U.Level <= 4)
+{
+    var qs = $"filtr_id={Request.Query["filtr_id"]}&filtr_fil={Request.Query["filtr_fil"]}&filtr_date1={D(Model.F.D1)}&filtr_date2={D(Model.F.D2)}";
+    <p class="susp-switch">
+        @if (Model.OnlySuspicious) { <a href="/staff_log.php?@qs">← @U.T("Barcha belgilar")</a> }
+        else { <a href="/staff_log.php?@qs&shubhali=1">⚠ @U.T("Shubhali belgilar")</a> }
+    </p>
+}
 @foreach (var (day, logs) in Model.Days)
 {
     <table class="table_price" width="100%" id="myTable2">
@@ -32,6 +53,7 @@
             <th> @U.T("Harakat") </th>
             <th> @U.T("Joylashuv") </th>
             <th> <center> @U.T("Vaqt") </center></th>
+            @if (logs.Any(x => x.PhotoPath != null || x.Flags != null)) { <th> @U.T("Selfi") </th> }
         </tr>
         @foreach (var l in logs)
         {
@@ -40,6 +62,16 @@
                 <td> @if (l.Action == 1) { <font color="green"> @U.T("Keldi") </font> } else { <font color="red"> @U.T("Ketdi") </font> } </td>
                 <td> @l.Branch?.Name @if (l.Lat != null) { <a href="https://maps.google.com/?q=@(l.Lat?.ToString(System.Globalization.CultureInfo.InvariantCulture)),@(l.Lng?.ToString(System.Globalization.CultureInfo.InvariantCulture))" target="_blank" rel="noopener" title="@l.Distance?.ToString("0") m">📍</a> } </td>
                 <td> <center><font color="black"> @l.Time.ToString("HH:mm") </font></center> </td>
+                @if (logs.Any(x => x.PhotoPath != null || x.Flags != null))
+                {
+                    <td class="selfie-cell">
+                        @if (l.PhotoPath != null && Model.CanSeePhoto(l))
+                        {
+                            <a href="/staff_log.php?handler=photo&id=@l.Id" target="_blank" rel="noopener"><img src="/staff_log.php?handler=photo&id=@l.Id" loading="lazy" alt="" class="selfie-thumb"></a>
+                        }
+                        @if (l.Flags != null && U.Level <= 4) { <span class="susp" title="@l.Flags">⚠ @l.Flags</span> }
+                    </td>
+                }
             </tr>
         }
     </table>
@@ -52,22 +84,74 @@
         DayOfWeek.Thursday => "Payshanba", DayOfWeek.Friday => "Juma", DayOfWeek.Saturday => "Shanba", _ => "Yakshanba"
     };
 }
+@section Head {
+<style>
+    .selfie { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; padding: 12px; }
+    .selfie[hidden] { display: none; }
+    .selfie-box { background: #fff; border-radius: 12px; padding: 14px; width: min(420px, 100%); text-align: center; font-family: inherit; }
+    .selfie-title { font-weight: 700; font-size: 17px; margin-bottom: 8px; }
+    .selfie video { width: 100%; max-height: 60vh; border-radius: 10px; background: #000; transform: scaleX(-1); object-fit: cover; }
+    .selfie-info { min-height: 20px; margin: 8px 0; font-size: 13px; color: #555; }
+    .selfie-btns { display: flex; gap: 10px; justify-content: center; }
+    .selfie-btns button { min-height: 44px; padding: 0 20px; font-size: 15px; }
+    .selfie-thumb { height: 44px; width: 44px; object-fit: cover; border-radius: 6px; vertical-align: middle; border: 1px solid #ddd; }
+    .selfie-cell { white-space: nowrap; }
+    .susp { color: #b45309; font-size: 12px; margin-left: 6px; white-space: normal; }
+    .susp-switch { margin: 0 0 10px; }
+</style>
+}
 @section Scripts {
 <script>
 (function () {
     var f = document.getElementById('checkin'), info = document.getElementById('geo');
-    f.querySelectorAll('button[data-a]').forEach(function (b) {
+    var modal = document.getElementById('selfie'), video = document.getElementById('selfie-video');
+    var shot = document.getElementById('selfie-shot'), cancel = document.getElementById('selfie-cancel'), sinfo = document.getElementById('selfie-info');
+    var btns = f.querySelectorAll('button[data-a]');
+    var stream = null, geo = null, geoErr = null, photoReady = false, needPhoto = false;
+
+    function lock(on) { btns.forEach(function (x) { x.disabled = on; }); }
+    function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+    function fail(msg) { stopCam(); modal.hidden = true; lock(false); info.textContent = msg; }
+    function trySubmit() {
+        if (geoErr) return fail(geoErr);
+        if (!geo) { sinfo.textContent = info.textContent = 'Joylashuv aniqlanmoqda...'; return; }
+        if (needPhoto && !photoReady) return;
+        f.lat.value = geo.latitude; f.lng.value = geo.longitude; f.acc.value = Math.round(geo.accuracy);
+        info.textContent = 'Yuborilmoqda...';
+        f.submit();
+    }
+    function getGeo() {
+        if (!navigator.geolocation) { geoErr = 'Brauzer geolokatsiyani qo\'llamaydi'; return trySubmit(); }
+        navigator.geolocation.getCurrentPosition(function (p) { geo = p.coords; trySubmit(); },
+            function (e) { geoErr = 'Joylashuv olinmadi: ' + e.message + '. Brauzer sozlamalarida ruxsat bering (HTTPS kerak).'; trySubmit(); },
+            { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    }
+    function openCam() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return fail('Brauzer kamerani qo\'llamaydi (HTTPS kerak).');
+        modal.hidden = false; shot.disabled = true; sinfo.textContent = 'Kamera ochilmoqda...';
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } }, audio: false })
+            .then(function (s) { stream = s; video.srcObject = s; return video.play(); })
+            .then(function () { shot.disabled = false; sinfo.textContent = 'Yuzingiz kadrda bo\'lsin va tugmani bosing'; })
+            .catch(function (e) { fail('Kamera ochilmadi: ' + e.message + '. Brauzerda kameraga ruxsat bering.'); });
+    }
+    shot.addEventListener('click', function () {
+        var w = video.videoWidth, h = video.videoHeight; if (!w) return;
+        var k = Math.min(1, 480 / Math.max(w, h)), c = document.createElement('canvas');
+        c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        f.photo.value = c.toDataURL('image/jpeg', 0.72);
+        photoReady = true; stopCam(); shot.disabled = true; cancel.disabled = true;
+        trySubmit();
+    });
+    cancel.addEventListener('click', function () { fail(''); });
+    btns.forEach(function (b) {
         b.addEventListener('click', function () {
-            if (!navigator.geolocation) { info.textContent = 'Brauzer geolokatsiyani qo\'llamaydi'; return; }
-            f.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+            lock(true); geo = null; geoErr = null; photoReady = false; f.photo.value = '';
+            needPhoto = b.dataset.selfie === '1';
+            f.querySelector('[name=action]').value = b.dataset.a;
             info.textContent = 'Joylashuv aniqlanmoqda...';
-            navigator.geolocation.getCurrentPosition(function (p) {
-                f.lat.value = p.coords.latitude; f.lng.value = p.coords.longitude; f.acc.value = Math.round(p.coords.accuracy);
-                f.querySelector('[name=action]').value = b.dataset.a; f.submit();
-            }, function (e) {
-                f.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
-                info.textContent = 'Joylashuv olinmadi: ' + e.message + '. Brauzer sozlamalarida ruxsat bering (HTTPS kerak).';
-            }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+            if (needPhoto) openCam();
+            getGeo();
         });
     });
 })();

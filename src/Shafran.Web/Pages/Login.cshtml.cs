@@ -9,6 +9,8 @@ using Shafran.Web.Services;
 
 namespace Shafran.Web.Pages;
 
+/// Без проверки токена формы: страница входа могла быть открыта до перезапуска сайта (как у оригинала — без токенов)
+[Microsoft.AspNetCore.Mvc.IgnoreAntiforgeryToken]
 public class LoginModel(AppDb db, UserCtx u, ILogger<LoginModel> log) : AppPage(db, u)
 {
     public string? LoginName { get; set; }
@@ -33,13 +35,19 @@ public class LoginModel(AppDb db, UserCtx u, ILogger<LoginModel> log) : AppPage(
         return LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl! : "/index.php");
     }
 
+    /// Отпечаток пароля в cookie: после смены пароля старые входы (на других устройствах) перестают действовать
+    public const string PwStampClaim = "pw";
+    public static string PwStamp(string? hash) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(hash ?? "")))[..16];
+
     public static Task SignInAsync(HttpContext http, Staff user)
     {
         var id = new ClaimsIdentity(new[]
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.FullName),
-            new Claim(ClaimTypes.Role, user.Access.ToString())
+            new Claim(ClaimTypes.Role, user.Access.ToString()),
+            new Claim(PwStampClaim, PwStamp(user.PasswordHash))
         }, CookieAuthenticationDefaults.AuthenticationScheme);
         return http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(id),
             new AuthenticationProperties { IsPersistent = true });

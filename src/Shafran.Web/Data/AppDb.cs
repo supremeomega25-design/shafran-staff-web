@@ -90,6 +90,19 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 
 public static class Seed
 {
+    /// Предупреждение в лог: у руководителей (уровень 1–4) стандартный или простой пароль. Запускается в фоне после старта.
+    public static async Task WarnWeakPasswordsAsync(AppDb db, ILogger log)
+    {
+        var hasher = new PasswordHasher<Staff>();
+        foreach (var s in await db.Staff.AsNoTracking().Where(x => x.IsActive && x.PasswordHash != "" && (int)x.Access <= 4).ToListAsync())
+            foreach (var weak in new[] { "admin123", "123456", "12345678", s.Login })
+                if (!string.IsNullOrEmpty(weak) && hasher.VerifyHashedPassword(s, s.PasswordHash, weak) != PasswordVerificationResult.Failed)
+                {
+                    log.LogCritical("БЕЗОПАСНОСТЬ: у пользователя {Login} (id={Id}) простой пароль — смените его в staff_info.php", s.Login, s.Id);
+                    break;
+                }
+    }
+
     /// Версия схемы. Меняется при несовместимых изменениях модели → тестовая БД пересоздаётся.
     public const string SchemaVersion = "2";
 
@@ -136,7 +149,13 @@ public static class Seed
             "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"AdminOkAt\" timestamp without time zone NULL;" +
             "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"Explanation\" text NULL;" +
             "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"Conclusion\" text NULL;" +
-            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"Fine\" numeric(18,2) NOT NULL DEFAULT 0;");
+            "ALTER TABLE \"Violations\" ADD COLUMN IF NOT EXISTS \"Fine\" numeric(18,2) NOT NULL DEFAULT 0;" +
+            "ALTER TABLE \"StaffLogs\" ADD COLUMN IF NOT EXISTS \"PhotoPath\" character varying(200) NULL;" +
+            "ALTER TABLE \"StaffLogs\" ADD COLUMN IF NOT EXISTS \"PhotoHash\" character varying(64) NULL;" +
+            "ALTER TABLE \"StaffLogs\" ADD COLUMN IF NOT EXISTS \"DeviceId\" character varying(64) NULL;" +
+            "ALTER TABLE \"StaffLogs\" ADD COLUMN IF NOT EXISTS \"Flags\" character varying(300) NULL;" +
+            "CREATE INDEX IF NOT EXISTS \"IX_StaffLogs_PhotoHash\" ON \"StaffLogs\" (\"PhotoHash\");" +
+            "CREATE INDEX IF NOT EXISTS \"IX_StaffLogs_DeviceId\" ON \"StaffLogs\" (\"DeviceId\");");
         // Разовая правка: раньше мигратор записывал Podotchet наоборот («Расход» как Qaytarish). Меняем тип у перенесённых записей
         // (у них CreatedAt = дата операции 00:00); записи, созданные на нашем сайте (CreatedAt = время создания), не трогаем.
         if (!await db.Meta.AnyAsync(x => x.Key == "fix_subreport_types"))

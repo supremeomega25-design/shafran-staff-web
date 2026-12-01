@@ -96,6 +96,8 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
         if (root.TryGetProperty("subreport", out var sr)) await Step("subreport", () => SubreportAsync(sr, rep, ct));
         if (root.TryGetProperty("viola", out var vi)) await Step("viola", () => ViolaAsync(vi, rep, ct));
         if (root.TryGetProperty("viola_full", out var vf)) await Step("viola_full", () => ViolaFullAsync(vf, rep, ct));
+        if (root.TryGetProperty("doska_deleted", out var dDel)) await Step("doska_deleted", () => DoskaDeletedAsync(dDel, rep, ct));
+        if (root.TryGetProperty("sales_monthly_orig", out var smo)) await Step("sales_monthly_orig", () => MetaAsync("sales_monthly_orig", smo, rep, ct));
         if (root.TryGetProperty("subreport_opening", out var so)) await Step("subreport_opening", () => SubreportOpeningAsync(so, rep, ct));
         if (root.TryGetProperty("cash_places", out var cp)) await Step("cash_places", () => CashPlacesAsync(cp, rep, ct));
         if (root.TryGetProperty("staff_log", out var sl)) await Step("staff_log", () => StaffLogAsync(sl, rep, ct));
@@ -344,6 +346,15 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
     async Task ViolaFullAsync(JsonElement arr, Report rep, CancellationToken ct)
     {
         var at = Clock.Now;
+        // список с оригинала полный (viola.php за всё время): записей, которых там нет, у нас тоже быть не должно
+        var keep = arr.EnumerateArray().Select(v => v.GetProperty("id").GetInt32()).ToHashSet();
+        if (keep.Count > 0)
+        {
+            var maxId = keep.Max();   // новые, созданные уже на нашем сайте (ID больше), не трогаем
+            var extra = await db.Violations.Where(x => !keep.Contains(x.Id) && x.Id <= maxId).ToListAsync(ct);
+            db.Violations.RemoveRange(extra);
+            if (extra.Count > 0) rep.Add("viola_full-", extra.Count);
+        }
         foreach (var v in arr.EnumerateArray())
         {
             var id = v.GetProperty("id").GetInt32();
@@ -361,6 +372,24 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
             x.Explanation = Null(S(v, "expl")); x.Conclusion = Null(S(v, "concl"));
             x.Fine = v.TryGetProperty("fine", out var f) && f.TryGetDecimal(out var fd) ? fd : 0;
         }
+        await Save(ct);
+    }
+
+    /// doska_deleted: ID задач, удалённых на оригинале (doska_edit.php отдаёт пустую форму) — помечаем удалёнными
+    async Task DoskaDeletedAsync(JsonElement arr, Report rep, CancellationToken ct)
+    {
+        var ids = arr.EnumerateArray().Select(x => x.GetInt32()).ToHashSet();
+        foreach (var t in await db.Tasks.Where(x => ids.Contains(x.Id) && x.DeletedAt == null).ToListAsync(ct))
+        { t.DeletedAt = Clock.Now; rep.Add("doska_deleted"); }
+        await Save(ct);
+    }
+
+    /// Сохранить секцию как есть в Meta (например, sales_monthly_orig — итоги продаж по месяцам со старого сайта)
+    async Task MetaAsync(string key, JsonElement value, Report rep, CancellationToken ct)
+    {
+        var m = await db.Meta.FirstOrDefaultAsync(x => x.Key == key, ct);
+        if (m == null) db.Meta.Add(new AppMeta { Key = key, Value = value.GetRawText() }); else m.Value = value.GetRawText();
+        rep.Add(key);
         await Save(ct);
     }
 
@@ -580,13 +609,10 @@ public class Migrator(AppDb db, ILogger<Migrator> log)
             var author = Person(F("Muallif", "Kurator:|Administratsiya:|Tushuntirish:"));
             if (violator == null) { rep.Warn($"qoidabuzarlik {id}: xodim topilmadi"); continue; }
             var text = t[..idm.Index].Trim();
-            var expl = F("Tushuntirish", "Xulosa:"); var concl = F("Xulosa", "Jarima:");
-            var fm = Regex.Match(t, @"Jarima:\s*(\d[\d ]*)");
-            var fine = fm.Success && decimal.TryParse(fm.Groups[1].Value.Replace(" ", ""), out var fv) ? fv : 0;
+            var expl = F("Tushuntirish", "Xulosa:"); var concl = F("Xulosa", "$^");
             if (expl.Length > 0) text += "\nTushuntirish: " + expl;
             if (concl.Length > 0) text += "\nXulosa: " + concl;
-            if (fine != 0) text += "\nJarima: " + fine.ToString("0", Inv);
-            db.Violations.Add(new Violation { Id = id, ViolatorId = violator.Value, AuthorId = author ?? 0, Date = Date(F("Sana", "Qoida")) ?? Clock.Today, Text = text, Fine = fine, CreatedAt = Clock.Now });
+            db.Violations.Add(new Violation { Id = id, ViolatorId = violator.Value, AuthorId = author ?? 0, Date = Date(F("Sana", "Qoida")) ?? Clock.Today, Text = text, CreatedAt = Clock.Now });
             rep.Add("viola");
         }
         await Save(ct);

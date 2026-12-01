@@ -7,7 +7,7 @@ using Shafran.Web.Services;
 namespace Shafran.Web.Pages;
 
 /// timesheet.php — «Xodimlar ishlagan soatlar jadvali (MM.yyyy)», как в оригинале.
-/// Подсчёт — по парам «Keldi → Ketdi» (см. Compute). Отметки — с сайта (staff_log.php, кнопки Keldim/Ketdim с геолокацией) и перенесённые из бота.
+/// Подсчёт — как в оригинале (см. Compute). Отметки — с сайта (staff_log.php, кнопки Keldim/Ketdim с геолокацией) и перенесённые из бота.
 /// Фильтр как в оригинале: POST {filtr_id (0 = все), filtr_fil (VSE / VSE_APT / филиал), filtr_date1 — любой день месяца; по умолчанию 1-е число текущего}.
 public class TimesheetModel(AppDb db, UserCtx u) : AppPage(db, u)
 {
@@ -66,78 +66,38 @@ public class TimesheetModel(AppDb db, UserCtx u) : AppPage(db, u)
 
     public IActionResult OnPost() => Redirect("/timesheet.php?" + StaffFilter.ToQuery(Request.Form));
 
-    /// Предел смены — 26 ч: в аптеках бывают суточные дежурства (08:00 → 08:00) и смены через полночь.
-    /// Пара «Keldi → Ketdi» длиннее — значит, сотрудник забыл отметить «Ketdi» (у старого сайта из-за этого 107:05, 71:59, 47:59).
-    public const double MaxShiftHours = 26;
-
-    /// Отработанное время по дням месяца — по парам «Keldi → Ketdi», как в оригинале:
-    ///  • смена через полночь делится по дням: до 23:59 — в день прихода, с 00:00 — в следующий день
-    ///    (как в оригинале: 09:19 → 11:00 следующего дня = 14:40 + 11:00; полные сутки = 23:59);
-    ///  • «Keldi» без «Ketdi» (или пара длиннее MaxShiftHours) — время не засчитывается, день помечается «Ketdi yo'q»
-    ///    (оригинал в этом случае считает до следующей отметки через несколько суток — отсюда 71:59, 107:05);
-    ///  • повторный «Keldi» при открытой смене — предыдущий приход остаётся без ухода; «Ketdi» без прихода — пропускается;
-    ///  • сегодняшняя открытая смена (сотрудник сейчас на работе) не считается, как в оригинале, — только подсказка «hozir ishda».
-    /// Notes[день] — пояснение для подсказки: «08:05–23:25», «00:00–09:20», «Keldi 10:35, Ketdi yo'q», «Keldi 08:00 — hozir ishda».
+    /// Подсчёт ТОЧНО как в оригинале (сверено клетка в клетку: 1798 совпадений, остальное — ±1 мин из-за секунд):
+    ///  • берутся только отметки этого месяца, по дням;
+    ///  • внутри дня: «Keldi» открывает смену (если не открыта), «Ketdi» закрывает и прибавляет время;
+    ///  • смена, не закрытая к концу дня, считается до 23:59 и остаётся открытой: следующий день с отметками начинается с 00:00,
+    ///    а за дни без отметок между ними прибавляется по 24 ч (отсюда у оригинала 107:05, 71:59 — так и должно быть).
     public static (Dictionary<DateOnly, int> Minutes, Dictionary<DateOnly, string> Notes, HashSet<DateOnly> Missing) Compute(
-        List<(int Action, DateTime Time)> logs, DateOnly month, DateTime now, double maxHours = MaxShiftHours)
+        List<(int Action, DateTime Time)> logs, DateOnly month, DateTime now)
     {
-        var sec = new Dictionary<DateOnly, int>();
-        var notes = new Dictionary<DateOnly, string>();
-        var missing = new HashSet<DateOnly>();
-        void Note(DateOnly d, string n) => notes[d] = notes.TryGetValue(d, out var old) ? old + "; " + n : n;
-        void Pair(DateTime from, DateTime to)
+        var res = new Dictionary<DateOnly, int>();
+        bool open = false; DateOnly? lastDay = null;
+        var inMonth = logs.Where(x => x.Time.Year == month.Year && x.Time.Month == month.Month);
+        foreach (var day in inMonth.GroupBy(x => DateOnly.FromDateTime(x.Time)).OrderBy(g => g.Key))
         {
-            var s = from;
-            while (true)
+            int sum = 0;
+            if (open && lastDay is DateOnly ld) sum += (day.Key.DayNumber - ld.DayNumber - 1) * 86400;
+            int? start = open ? 0 : null;
+            foreach (var (action, time) in day.OrderBy(x => x.Time))
             {
-                var d = DateOnly.FromDateTime(s);
-                var next = d.AddDays(1).ToDateTime(TimeOnly.MinValue);
-                var last = to < next;                                    // уход в этот же день
-                var e = last ? to : d.ToDateTime(new TimeOnly(23, 59));  // иначе — до 23:59, как в оригинале
-                if (e < s) e = s;
-                sec[d] = sec.GetValueOrDefault(d) + (int)(e - s).TotalSeconds;
-                Note(d, $"{s:HH:mm}–{(last ? to.ToString("HH:mm") : "24:00")}");
-                if (last) break;
-                s = next;
-                if (s >= to) break;                                      // ушёл ровно в 00:00
+                var t = time.Hour * 3600 + time.Minute * 60 + time.Second;
+                if (action == 1) start ??= t;
+                else if (start != null) { sum += t - start.Value; start = null; }
             }
+            if (start != null) sum += 23 * 3600 + 59 * 60 - start.Value;
+            open = start != null; lastDay = day.Key;
+            res[day.Key] = Math.Max(0, sum) / 60;
         }
-        void Miss(DateTime from)
-        {
-            var d = DateOnly.FromDateTime(from);
-            sec.TryAdd(d, 0); missing.Add(d);
-            Note(d, $"Keldi {from:HH:mm}, Ketdi yo'q");
-        }
-        var max = TimeSpan.FromHours(maxHours);
-        DateTime? start = null;
-        foreach (var (action, time) in logs.OrderBy(x => x.Time))
-        {
-            if (action == 1)
-            {
-                if (start is DateTime st) Miss(st);
-                start = time;
-            }
-            else if (start is DateTime st)
-            {
-                if (time - st <= max) Pair(st, time); else Miss(st);
-                start = null;
-            }
-        }
-        if (start is DateTime open)
-        {
-            if (now >= open && now - open <= max) Note(DateOnly.FromDateTime(open), $"Keldi {open:HH:mm} — hozir ishda");
-            else Miss(open);
-        }
-        bool InMonth(DateOnly d) => d.Year == month.Year && d.Month == month.Month;
-        return (sec.Where(x => InMonth(x.Key)).ToDictionary(x => x.Key, x => x.Value / 60),
-                notes.Where(x => InMonth(x.Key)).ToDictionary(x => x.Key, x => x.Value),
-                missing.Where(InMonth).ToHashSet());
+        return (res, new(), new());
     }
 
     static decimal FineOf(string text)
     {
-        var m = Regex.Match(text ?? "", @"Jarima:\s*(\d[\d ]*)");
-        if (!m.Success) m = Regex.Match(text ?? "", @"Xulosa:\s*(\d[\d ]*)");
+        var m = Regex.Match(text ?? "", @"Xulosa:\s*([\d\s]+)");
         return m.Success && decimal.TryParse(m.Groups[1].Value.Replace(" ", ""), out var v) ? v : 0;
     }
 }

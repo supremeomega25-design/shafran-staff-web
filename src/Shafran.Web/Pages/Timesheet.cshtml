@@ -20,7 +20,7 @@
     <input type="submit" value="@U.T("Filtrlash")">
 </form>
 <h2> Xodimlar ishlagan soatlar jadvali  (@Model.Month.ToString("MM.yyyy")) </h2>
-<small><span style="background:#FF6347">&nbsp;&nbsp;&nbsp;&nbsp;</span> — Ketdi belgilanmagan, bu smena soati hisoblanmadi. Kelgan/ketgan vaqt — katak ustiga sichqonchani olib boring.</small><br><br>
+
 <table class="table1">
     <tr>
         <th> Filial </th>
@@ -37,10 +37,7 @@
             @foreach (var d in Model.Days)
             {
                 var has = r.Minutes.TryGetValue(d, out var m);
-                var note = r.Notes.GetValueOrDefault(d);
-                var missing = r.Missing.Contains(d);
-                @* подсказка — точные приход и уход; день, где «Ketdi» не отмечен, — красный «—» (часы не засчитаны) *@
-                <td style="text-align: right" bgcolor="@(missing ? "#FF6347" : Bg(d))" title="@note">@if (has) { if (m > 0 || !missing) { <text> @TimesheetModel.Hm(m)@(missing ? "+" : "") </text> } else { <text> — </text> } } </td>
+                <td style="text-align: right" bgcolor="@Bg(d)" title="">@if (has) { <text> @TimesheetModel.Hm(m) </text> } </td>
             }
             <td style="border-left: 4px solid #dddddd; text-align: right"><font color="blue"> @TimesheetModel.Hm(r.Total) </font></td>
             <td style="border-left: 4px solid #dddddd; text-align: right"><font color="blue"> @r.Fine.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) </font></td>

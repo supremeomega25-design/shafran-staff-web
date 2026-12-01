@@ -126,3 +126,13 @@ curl -H "X-Api-Key: <ключ>" -F "file=@SALE.XML" https://<домен>/api/imp
 - fin_cash_updater.php — места «Прочие» (вводятся вручную).
 - subreport.php / subreport_new.php — подотчёт (Berish / Qaytarish).
 - `/api/fin/orders` удалён.
+
+## Безопасность (когда сайт открыт в интернет)
+
+- **Запуск только в Production:** `cd src/Shafran.Web && dotnet run --launch-profile Production` (слушает только 127.0.0.1:5080, без страницы с кодом при ошибке). Потом `cloudflared tunnel --url http://localhost:5080`.
+- **Секреты** — в `src/Shafran.Web/appsettings.Production.json` (в git не попадает): пароль БД, `Upload:ImportApiKey`, `Inbox:ImportIps`.
+- **Пароль `admin` / `admin123` сменить** в staff_info.php. При запуске в логе будет `БЕЗОПАСНОСТЬ: ... простой пароль`, пока у руководителей (уровень 1–4) пароль простой.
+- **Вход:** не больше 10 попыток за 10 минут с одного IP (дальше 429). После смены пароля старые входы на других устройствах сбрасываются.
+- **Приёмник (Inbox):** запросы без входа сохраняются всегда, но **в базу загружаются автоматически только с IP из `Inbox:ImportIps`**. Остальные админ разбирает вручную на inbox.php («Qayta ishlash»). Когда станет известен IP аптечной программы, добавь его в `ImportIps`.
+- IP клиента из `CF-Connecting-IP` / `X-Forwarded-For` берётся только если запрос пришёл от прокси на этом же компьютере (cloudflared).
+- Заголовки: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS; cookie входа `HttpOnly`, `SameSite=Lax`, `Secure` по HTTPS.

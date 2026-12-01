@@ -1,0 +1,153 @@
+@* Классический шаблон (выбирается в settings.php → «Ko'rinish»). Разметка и стили как на оригинале (shafran.fdash.uz):
+   css/my.css, css/doska.css, css/userlist.css, css/menu.css, img/banner.jpg, img/exit.png — файлы оригинала.
+   Наши дополнительные стили (страницы, которых нет у оригинала 1:1) — css/app.css. *@
+@{
+    var me = U.Me;
+    string Q(int l) => "?lang=" + l;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@(ViewData["Title"] ?? "Dashboard") </title>
+    <link rel="stylesheet" href="/css/my.css">
+    <link rel="stylesheet" href="/css/doska.css">
+    <link rel="stylesheet" href="/css/userlist.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:300,400">
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/classic-adaptive.css" asp-append-version="true">
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body class="classic">
+@if (me != null)
+{
+    <br class="cl-top"><center class="cl-center"><table border="0" class="cl-shell"><tr><td>
+    <style>
+        A { text-decoration: none; }
+        A:hover { text-decoration: underline; color: red; }
+        td { border: 0; padding: 0; }
+        .banner img { width: 400px; padding: 0; margin: 0; display: block; }
+    </style>
+    <center><table border="0" cellspacing="0" class="cl-head"><tr>
+        <td align="center" class="banner">
+            <a href="/index_main.php"> <img src="/img/banner.jpg" alt="Logo"></a>
+        </td>
+        <td nowrap bgcolor="#1876c6" class="cl-user">
+            <span style="font-size: 20px; font-style: italic; font-family: calibri; color: white;">
+                <center> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; @me.FullName <font color="#1876c6"> @me.Id </font> &nbsp;
+                    <a href="/logout.php"> <img src="/img/exit.png" width="16"> </a>&nbsp;
+                </center>
+            </span>
+            <span style="text-decoration: none; font-size: 12px; font-family: calibri;">
+                &nbsp;&nbsp;&nbsp;&nbsp;
+                &nbsp;&nbsp; <a href="@Q(1)" style="color: yellow"> Рус </a>
+                &nbsp;&nbsp; <a href="@Q(2)" style="color: yellow"> Ўзб </a>
+                &nbsp;&nbsp; <a href="@Q(3)" style="color: yellow"> O'zb </a>
+            </span>
+        </td></tr></table></center>
+    <link rel="stylesheet" href="/css/menu.css">
+    <table width="100%" class="cl-menu"><tr><td>
+    <ul class="main-menu">
+        <li class="active"><a href="/index.php"> @U.T("Doska") </a></li>
+        <li class="menu-children">
+            <a href="#url"> @U.T("Vazifalar")</a>
+            <ul>
+                <li><a href="/doska_new.php">@U.T("Kiritish")</a></li>
+                <li><a href="/stat.php">@U.T("Statistika")</a></li>
+                <li><a href="/index.php?mode=2">@U.T("Ijrochi tomondan tasdiqlanmagan")</a></li>
+                <li><a href="/index.php?mode=3">@U.T("Yakunlangan")</a></li>
+                <li><a href="/index.php?mode=4">@U.T("Muddati o'tgan")</a></li>
+                <li><a href="/line_edit.php">@U.T("E'lon")</a></li>
+                <li><a href="/project.php">@U.T("Loyihalar")</a></li>
+            </ul>
+        </li>
+        <li class="menu-children">
+            <a href="#url"> @U.T("Murojaatlar") </a>
+            <ul>
+                <li><a href="/zayavka.php"> @U.T("Murojaatlar") </a></li>
+                <li><a href="/zayavka_new.php"> @U.T("Kiritish") </a></li>
+            </ul>
+        </li>
+        <li class="menu-children">
+            <a href="#url"> @U.T("Moliya") </a>
+            <ul>
+                @if (U.IsManager)
+                {
+                    <li><a href="/fin.php"> @U.T("Orderlar ruyxati") </a></li>
+                    <li><a href="/fin_new.php"> @U.T("Yangi order") </a></li>
+                    <li><a href="/fin_org.php"> @U.T("Tashkilotlar") </a></li>
+                }
+                <li><a href="/fin_zayavka.php"> @U.T("Murojaatlar ruyxati") </a></li>
+                <li><a href="/fin_zayavka_new.php"> @U.T("Yangi murojaat") </a></li>
+                @if (U.IsManager)
+                {
+                    <li><a href="/fin_cash_updater.php"> @U.T("Prochiylarni yangilash") </a></li>
+                    <li><a href="/subreport.php"> @U.T("Podotchet") </a></li>
+                }
+            </ul>
+        </li>
+        <li class="menu-children">
+            <a href="#url"> @U.T("Mijoz") </a>
+            <ul>
+                <li><a href="/client.php"> @U.T("Yuklash") </a></li>
+                <li><a href="/client_dwl_status.php"> @U.T("Yuklash holati") </a></li>
+                <li><a href="/client_admin.php"> @U.T("Ruxsat") </a></li>
+                <li><a href="/client_list.php"> @U.T("Mijozlar") </a></li>
+                <li><a href="/client_tab.php"> @U.T("Jadval") </a></li>
+                <li><a href="/client_line_edit.php">@U.T("E'lon")</a></li>
+            </ul>
+        </li>
+        <li class="menu-children">
+            <a href="#url"> @U.T("Savdo") </a>
+            <ul>
+                <li><a href="/sales.php"> @U.T("Aptekalar bo'yicha (oydan boshlab)") </a></li>
+                <li><a href="/sales_monthly.php"> @U.T("Aptekalar bo'yicha (Ohirgi 12 oy)") </a></li>
+                <li><a href="/sales_by_staff.php"> @U.T("Xodimlar bo'yicha (kunlaro)") </a></li>
+                <li><a href="/sales_by_staff_month.php"> @U.T("Xodimlar bo'yicha (oy boshidan)") </a></li>
+            </ul>
+        </li>
+        <li class="menu-children">
+            <a href="#url"> @U.T("Info") </a>
+            <ul>
+                <li><a href="/staff_log.php"> @U.T("Davomat jurnali") </a></li>
+                <li><a href="/timesheet.php"> @U.T("Timesheet") </a></li>
+                <li><a href="/staff_apteka.php"> @U.T("Xodimlar") </a></li>
+                <li><a href="/viola.php"> @U.T("Qoidabuzarlik") </a></li>
+                <li><a href="/izlish.php"> @U.T("Ortiqcha / muhimliklar") </a></li>
+                <li><a href="/izlish_apt.php"> @U.T("Berish / olish") </a></li>
+                <li><a href="/map.php"> @U.T("Filiallar xaritasi") </a></li>
+                <li><a href="https://drive.google.com/drive/folders/1XSxshh9x7TY7Ir8hb9b1wEt3ZHoPtcFB" target="_blank"> Google Drive </a></li>
+            </ul>
+        </li>
+        @if (U.IsAdmin)
+        {
+            <li class="menu-children">
+                <a href="#url"> Admin </a>
+                <ul>
+                    <li><a href="/users.php"> @U.T("Foydalanuvchilar") </a></li>
+                    <li><a href="/filials.php"> @U.T("Felilallar") </a></li>
+                    <li><a href="/settings.php"> @U.T("Sozlamalar") </a></li>
+                    <li><a href="/about.php"> @U.T("Loyiha haqida") </a></li>
+                    @* наши служебные страницы (у оригинала их нет) *@
+                    <li><a href="/inbox.php"> Inbox (server → sayt) </a></li>
+                    <li><a href="/migrate.php"> Ko'chirish (eski sayt) </a></li>
+                    <li><a href="/logs.php"> Loglar </a></li>
+                </ul>
+            </li>
+        }
+    </ul>
+    </td></tr></table><br>
+    @RenderBody()
+    </td></tr></table></center>
+}
+else
+{
+    @RenderBody()
+}
+<script src="~/js/sort.js" asp-append-version="true"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

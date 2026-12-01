@@ -31,14 +31,35 @@ public class InboxService(AppDb db, XmlImporter importer, IConfiguration cfg, IW
 
     public bool Enabled => cfg.GetValue("Inbox:Enabled", true);
 
-    /// Реальный IP клиента (за Cloudflare Tunnel / прокси — из заголовков)
+    /// Реальный IP клиента. Заголовки CF-Connecting-IP / X-Forwarded-For верим ТОЛЬКО если запрос пришёл
+    /// с этого же компьютера (cloudflared / nginx). Иначе любой мог бы подставить чужой IP в заголовок.
     public static string ClientIp(HttpContext http)
     {
+        var remote = http.Connection.RemoteIpAddress;
+        var direct = remote?.ToString() ?? "";
+        if (remote == null || !IPAddress.IsLoopback(remote)) return direct;
         var h = http.Request.Headers;
         var ip = h["CF-Connecting-IP"].ToString();
         if (string.IsNullOrEmpty(ip)) ip = h["X-Forwarded-For"].ToString().Split(',')[0].Trim();
-        if (string.IsNullOrEmpty(ip)) ip = http.Connection.RemoteIpAddress?.ToString() ?? "";
-        return ip;
+        return string.IsNullOrEmpty(ip) ? direct : ip;
+    }
+
+    /// Данные от анонимного отправителя загружаются в базу автоматически, только если его IP в Inbox:ImportIps.
+    /// Остальные запросы сохраняются, и админ может разобрать их вручную на inbox.php («Qayta ishlash»).
+    /// Иначе кто угодно из интернета мог бы прислать поддельный BALANCE/SALE и затереть данные.
+    public bool AutoImportAllowed(HttpContext http)
+    {
+        var ips = cfg.GetSection("Inbox:ImportIps").Get<string[]>() ?? Array.Empty<string>();
+        var ip = ClientIp(http);
+        return ips.Any(a => string.Equals(a.Trim(), ip, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// Разбирает сохранённый анонимный запрос, если отправитель доверенный; иначе только пишет в лог
+    public async Task<string> ProcessIfTrustedAsync(HttpContext http, long id, CancellationToken ct = default)
+    {
+        if (AutoImportAllowed(http)) return await ProcessAsync(id, ct);
+        log.LogWarning("Inbox #{Id}: сохранён без загрузки — IP {Ip} нет в Inbox:ImportIps (разобрать вручную на inbox.php)", id, ClientIp(http));
+        return "saved";
     }
 
     /// Пустой список AllowedIps = принимать от всех

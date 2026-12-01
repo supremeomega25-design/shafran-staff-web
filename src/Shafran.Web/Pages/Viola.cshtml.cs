@@ -15,8 +15,13 @@ public class ViolaModel(AppDb db, UserCtx u) : AppPage(db, u)
 
     public async Task OnGetAsync(int? v_id)
     {
-        F = StaffFilter.FromQuery(Request.Query, 0);   // по умолчанию — сегодня, как в оригинале
-        if (v_id is int vid) F = F with { Id = vid, D1 = Request.Query.ContainsKey("filtr_date1") ? F.D1 : new DateOnly(2000, 1, 1) };
+        // как в оригинале: viola.php запоминает последний фильтр (в сессии) — открываешь страницу снова, фильтр тот же.
+        // Другие страницы фильтр не запоминают.
+        var query = Request.Query;
+        if (!query.Keys.Any(k => k.StartsWith("filtr_")) && Request.Cookies.TryGetValue(FilterCookie, out var saved) && !string.IsNullOrEmpty(saved))
+            query = new Microsoft.AspNetCore.Http.QueryCollection(Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(saved));
+        F = StaffFilter.FromQuery(query, 0);   // по умолчанию — сегодня, как в оригинале
+        if (v_id is int vid) F = F with { Id = vid, D1 = query.ContainsKey("filtr_date1") ? F.D1 : new DateOnly(2000, 1, 1) };
         F = F.Restrict(U);
         StaffList = await FilterLists.StaffAsync(Db, U);
         Branches = await FilterLists.BranchesAsync(Db);
@@ -30,7 +35,15 @@ public class ViolaModel(AppDb db, UserCtx u) : AppPage(db, u)
         Names = await Db.Staff.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.FullName);
     }
 
-    public IActionResult OnPost() => Redirect("/viola.php?" + StaffFilter.ToQuery(Request.Form));
+    const string FilterCookie = "viola_filtr";
+
+    public IActionResult OnPost()
+    {
+        var q = StaffFilter.ToQuery(Request.Form);
+        // cookie без срока = до закрытия браузера, как PHP-сессия
+        Response.Cookies.Append(FilterCookie, q, new Microsoft.AspNetCore.Http.CookieOptions { HttpOnly = true, SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax, Path = "/viola.php" });
+        return Redirect("/viola.php?" + q);
+    }
 
     /// Подтверждение участника (галочка check.png): who = violator | head | curator | admin
     public async Task<IActionResult> OnPostOkAsync(int id, string who, string? back)

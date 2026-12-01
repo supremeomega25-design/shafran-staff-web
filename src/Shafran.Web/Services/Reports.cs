@@ -178,6 +178,7 @@ public class Reports(AppDb db)
         // Прошлые месяцы — итоги, перенесённые со старого сайта (sales_monthly.php): у нас SALE есть только с начала переноса.
         // Meta "sales_monthly_orig": {"months":["2026-11",…], "rows":[{"name":…, "vals":[…]}]}; текущий месяц считаем сами.
         var json = await db.Meta.AsNoTracking().Where(x => x.Key == "sales_monthly_orig").Select(x => x.Value).FirstOrDefaultAsync();
+        var origOrder = new List<string>();   // порядок строк как в оригинале (по коду аптеки в FOM)
         if (json != null)
         {
             using var doc = System.Text.Json.JsonDocument.Parse(json);
@@ -189,6 +190,7 @@ public class Reports(AppDb db)
                 var nm = r.GetProperty("name").GetString()!.Trim();
                 var vals = r.GetProperty("vals").EnumerateArray().Select(v => v.GetDecimal()).ToList();
                 var code = byName.TryGetValue(nm, out var cs) ? cs.FirstOrDefault(c => rows.Any(x => x.code == c)) ?? cs.First() : nm;
+                origOrder.Add(code);
                 var row = rows.FirstOrDefault(x => x.code == code);
                 if (row.s == null) { row = (code, nm, new decimal[12], new decimal[12]); rows.Add(row); }
                 for (var j = 0; j < om.Count && j < vals.Count; j++)
@@ -199,7 +201,10 @@ public class Reports(AppDb db)
                 }
             }
         }
-        return (months, rows.Select(x => (x.name, x.s, x.p)).OrderByDescending(x => x.s.Sum()).ToList());
+        // порядок строк как в оригинале: сначала аптеки в порядке старого сайта, новые — по коду ORG
+        int Pos(string code) { var i = origOrder.IndexOf(code); return i >= 0 ? i : int.MaxValue; }
+        int Num(string code) => int.TryParse(code, out var n) ? n : int.MaxValue;
+        return (months, rows.OrderBy(x => Pos(x.code)).ThenBy(x => Num(x.code)).ThenBy(x => x.name).Select(x => (x.name, x.s, x.p)).ToList());
     }
 
     public record ClientRow(string Name, decimal Qty, decimal Sale, decimal Profit, decimal Stock);

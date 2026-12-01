@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.DataProtection;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +30,7 @@ builder.Services.AddScoped<UserCtx>();
 builder.Services.AddScoped<XmlImporter>();
 builder.Services.AddScoped<Reports>();
 builder.Services.AddScoped<InboxService>();
+builder.Services.AddScoped<AppSettings>();
 builder.Services.AddScoped<Attendance>();
 builder.Services.AddScoped<Migrator>();
 
@@ -34,6 +38,12 @@ builder.Services.AddScoped<Migrator>();
 const long maxUpload = 512L * 1024 * 1024;
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = maxUpload);
 builder.Services.Configure<KestrelServerOptions>(o => o.Limits.MaxRequestBodySize = maxUpload);
+
+// ключи шифрования cookie и токенов форм — на диске: после перезапуска сайта пользователи не разлогиниваются,
+// а открытые страницы не дают ошибку 400 (раньше ключи жили только в памяти)
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "keys")))
+    .SetApplicationName("Shafran.Web");
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
@@ -43,6 +53,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.AccessDeniedPath = "/login.php";
         o.ExpireTimeSpan = TimeSpan.FromDays(30);
         o.SlidingExpiration = true;
+        // cookie недоступна скриптам, не уходит на чужие сайты, по HTTPS помечается Secure
+        o.Cookie.Name = "shafran.auth";
+        o.Cookie.HttpOnly = true;
+        o.Cookie.SameSite = SameSiteMode.Lax;
+        o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         // для /api отдаём 401, а не редирект на логин
         o.Events.OnRedirectToLogin = ctx =>
         {
@@ -53,6 +68,38 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+// За Cloudflare Tunnel / nginx: схема https и IP клиента берутся из заголовков,
+// но только от прокси на этом же компьютере (по умолчанию доверяется только loopback)
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+
+// Ограничение частоты: подбор пароля и засыпание приёмника запросами
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+    {
+        var path = http.Request.Path.Value ?? "";
+        var isPost = HttpMethods.IsPost(http.Request.Method);
+        var ip = InboxService.ClientIp(http);
+        // вход: 10 попыток за 10 минут с одного IP
+        if (isPost && (path.Equals("/login.php", StringComparison.OrdinalIgnoreCase) || path.Equals("/api/login", StringComparison.OrdinalIgnoreCase)))
+            return RateLimitPartition.GetFixedWindowLimiter("login:" + ip, _ => new FixedWindowRateLimiterOptions
+                { PermitLimit = 10, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 });
+        // любые POST/PUT без входа (приёмник, client.php): 120 в минуту с одного IP
+        if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method) && http.User.Identity?.IsAuthenticated != true)
+            return RateLimitPartition.GetFixedWindowLimiter("anon:" + ip, _ => new FixedWindowRateLimiterOptions
+                { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+        return RateLimitPartition.GetNoLimiter("");
+    });
+    o.OnRejected = (ctx, _) =>
+    {
+        ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Shafran.Web.Security")
+            .LogWarning("Слишком много запросов: {Method} {Path}, ip={Ip}", ctx.HttpContext.Request.Method, ctx.HttpContext.Request.Path, InboxService.ClientIp(ctx.HttpContext));
+        return ValueTask.CompletedTask;
+    };
+});
 
 builder.Services.AddRazorPages(o =>
 {
@@ -84,7 +131,26 @@ catch (Exception ex)
     throw;
 }
 
-if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error");
+app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+}
+else
+    log.LogWarning("Режим Development: при ошибке показываются подробности и код. НЕ открывай сайт в интернет в этом режиме (запуск: dotnet run --launch-profile Production)");
+
+// Заголовки безопасности: нельзя встроить сайт в чужую страницу, браузер не угадывает тип файла,
+// ссылки не передают полный адрес на чужие сайты, микрофон выключен (геолокация и камера — только наш сайт)
+app.Use((ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "SAMEORIGIN";
+    h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    h["Permissions-Policy"] = "geolocation=(self), camera=(self), microphone=(), payment=()";   // камера — для селфи при отметке
+    return next();
+});
 
 app.UseStaticFiles();
 
@@ -120,6 +186,7 @@ app.Use((ctx, next) =>
 });
 app.UseRouting();
 app.UseAuthentication();
+app.UseRateLimiter();
 // POST без входа на страницы сайта (кроме client.php — он принимает сам) тоже сохраняем в приёмник:
 // так видно, куда и в каком виде стучится аптечная программа. Обычная обработка запроса продолжается.
 app.Use(async (ctx, next) =>
@@ -134,7 +201,7 @@ app.Use(async (ctx, next) =>
             try
             {
                 var item = await inbox.CaptureAsync(ctx, redactBody: page == "/Login");
-                if (page != "/Login") await inbox.ProcessAsync(item.Id);
+                if (page != "/Login") await inbox.ProcessIfTrustedAsync(ctx, item.Id);
             }
             catch (Exception ex) { app.Logger.LogError(ex, "Inbox capture failed"); }
         }
@@ -156,9 +223,28 @@ app.MapFallback(async (HttpContext http, InboxService inbox) =>
         return Results.NotFound();
     if (!inbox.IpAllowed(http)) return Results.StatusCode(403);
     var item = await inbox.CaptureAsync(http);
-    await inbox.ProcessAsync(item.Id);
+    await inbox.ProcessIfTrustedAsync(http, item.Id);
     return Results.Text("OK");
 }).AllowAnonymous();
 
-app.Lifetime.ApplicationStarted.Register(() => log.LogInformation("Сайт запущен: {Urls}", string.Join(", ", app.Urls)));
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    log.LogInformation("Сайт запущен: {Urls}", string.Join(", ", app.Urls));
+    _ = Task.Run(async () =>
+    {
+        try { using var sc = app.Services.CreateScope(); await Seed.WarnWeakPasswordsAsync(sc.ServiceProvider.GetRequiredService<AppDb>(), log); }
+        catch (Exception ex) { log.LogError(ex, "Проверка паролей не удалась"); }
+    });
+    // раз в 6 часов: удаление селфи старше срока из settings.php
+    _ = Task.Run(async () =>
+    {
+        while (!app.Lifetime.ApplicationStopping.IsCancellationRequested)
+        {
+            try { using var sc = app.Services.CreateScope(); await sc.ServiceProvider.GetRequiredService<Attendance>().CleanupPhotosAsync(app.Lifetime.ApplicationStopping); }
+            catch (OperationCanceledException) { break; }
+            catch (Exception ex) { log.LogError(ex, "Selfi: очистка не удалась"); }
+            try { await Task.Delay(TimeSpan.FromHours(6), app.Lifetime.ApplicationStopping); } catch (OperationCanceledException) { break; }
+        }
+    });
+});
 app.Run();

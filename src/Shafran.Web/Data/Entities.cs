@@ -409,6 +409,14 @@ public class StaffLog
     public double? Distance { get; set; }
     [MaxLength(64)] public string? Ip { get; set; }
     [MaxLength(300)] public string? UserAgent { get; set; }
+    /// Селфи при отметке: путь в uploads/selfie (null — без фото или уже удалено по сроку)
+    [MaxLength(200)] public string? PhotoPath { get; set; }
+    /// SHA-256 фото — повторно присланное то же фото отклоняется
+    [MaxLength(64)] public string? PhotoHash { get; set; }
+    /// Метка устройства (cookie shafran.dev)
+    [MaxLength(64)] public string? DeviceId { get; set; }
+    /// Подозрения через «; » (новый телефон, чужой телефон, у края радиуса…)
+    [MaxLength(300)] public string? Flags { get; set; }
 }
 
 /// Qoidabuzarlik — нарушение

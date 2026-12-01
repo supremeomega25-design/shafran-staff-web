@@ -59,6 +59,9 @@ public static class UserCtxMiddleware
         {
             var db = http.RequestServices.GetRequiredService<AppDb>();
             ctx.Me = await db.Staff.AsNoTracking().FirstOrDefaultAsync(x => x.Id == uid && x.IsActive);
+            // пароль сменили после входа (или cookie выдана до этой проверки) — вход недействителен
+            if (ctx.Me != null && http.User.FindFirstValue(Pages.LoginModel.PwStampClaim) != Pages.LoginModel.PwStamp(ctx.Me.PasswordHash))
+                ctx.Me = null;
             if (ctx.Me == null)
             {
                 await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.SignOutAsync(http);

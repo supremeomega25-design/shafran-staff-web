@@ -1,0 +1,119 @@
+/* ============================================================
+   Адаптация КЛАССИЧЕСКОГО оформления под планшет и телефон.
+   На компьютере вид остаётся как в оригинале; исправлено только движение меню.
+   ============================================================ */
+
+/* --- Меню: ровное движение (без «пружины» с перелётом), не мигает при переходе мыши --- */
+body.classic .main-menu ul {
+    transform: translateY(4px);
+    transition: opacity .15s ease, transform .15s ease, visibility 0s linear .15s;
+}
+body.classic .main-menu li.menu-children:hover > ul,
+body.classic .main-menu li.menu-children.open > ul {
+    opacity: 1; visibility: visible; transform: translateY(0);
+    transition: opacity .15s ease, transform .15s ease, visibility 0s;
+}
+/* список у правого края экрана открывается влево */
+body.classic .main-menu ul.to-left { left: auto; right: -12px; }
+body.classic .main-menu ul a.current { background: #fff; color: #337AB7; }
+
+/* --- Ноутбук / планшет горизонтально: меню в одну строку --- */
+@media (max-width: 1100px) and (min-width: 821px) {
+    body.classic .main-menu > li + li { margin-left: 12px; }
+    body.classic .main-menu > li > a { font-size: 13px; letter-spacing: 0; }
+}
+
+/* --- Планшет вертикально и телефон --- */
+@media (max-width: 820px) {
+    body.classic { margin: 0; -webkit-text-size-adjust: 100%; }
+    .cl-top { display: none; }
+    .cl-center { display: block; }
+
+    /* внешняя таблица-обёртка — на всю ширину */
+    table.cl-shell, table.cl-shell > tbody, table.cl-shell > tbody > tr, table.cl-shell > tbody > tr > td {
+        display: block; width: 100%; box-sizing: border-box;
+    }
+    table.cl-shell > tbody > tr > td { padding: 8px 10px 24px; }
+
+    /* шапка: баннер + синяя плашка с именем */
+    table.cl-head { width: 100%; display: block; }
+    table.cl-head > tbody { display: block; }
+    table.cl-head > tbody > tr { display: flex; align-items: stretch; justify-content: center; width: 100%; }
+    table.cl-head td.banner { flex: 0 1 400px; min-width: 0; display: block; }
+    table.cl-head td.banner img { width: 100% !important; height: auto; max-width: 400px; }
+    table.cl-head td.cl-user {
+        flex: 0 1 auto; display: flex; flex-direction: column; justify-content: center;
+        padding: 4px 10px; white-space: normal;
+    }
+    table.cl-head td.cl-user span { font-size: 15px !important; }
+    table.cl-head td.cl-user span:last-child { font-size: 13px !important; }
+    table.cl-head td.cl-user center { text-align: right; }
+
+    /* меню: кнопки в несколько строк, список раскрывается нажатием под меню на всю ширину */
+    table.cl-menu, table.cl-menu > tbody, table.cl-menu > tbody > tr, table.cl-menu > tbody > tr > td { display: block; width: 100%; }
+    body.classic .main-menu {
+        position: relative;
+        display: flex; flex-wrap: wrap; gap: 6px;
+        margin: 10px 0 4px;
+    }
+    body.classic .main-menu > li, body.classic .main-menu > li + li { display: block; margin: 0; }
+    body.classic .main-menu li.menu-children { position: static; margin: 0; }
+    body.classic .main-menu li.menu-children::after { display: none; }
+    body.classic .main-menu > li > a {
+        display: flex; align-items: center; justify-content: center; min-height: 40px; box-sizing: border-box;
+        padding: 8px 12px;
+        font-size: 13px; letter-spacing: 0;
+        background: #fff; border: 1px solid #cfd8e3; border-radius: 4px;
+    }
+    body.classic .main-menu > li > a::after, body.classic .main-menu > li > a:hover::after,
+    body.classic .main-menu > li.active a::after {
+        content: ""; position: static; display: inline; width: auto !important; height: auto; background: none !important; transition: none; margin-left: 4px;
+    }
+    body.classic .main-menu > li.menu-children > a::after { content: " \25BE"; color: #337AB7; }
+    body.classic .main-menu > li.active > a, body.classic .main-menu > li.open > a { background: #337AB7; border-color: #337AB7; color: #fff; }
+    body.classic .main-menu > li.active > a::after, body.classic .main-menu > li.open > a::after { color: #fff; }
+    body.classic .main-menu > li > a:hover { text-decoration: none; }
+
+    body.classic .main-menu ul {
+        display: none;
+        position: absolute; top: 100%; left: 0; right: 0;
+        min-width: 0; margin-top: 6px; padding: 6px 0;
+        border-radius: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+        opacity: 1; visibility: visible; transform: none; transition: none;
+    }
+    body.classic .main-menu li.menu-children.open > ul { display: block; }
+    body.classic .main-menu ul li { padding: 0 6px; }
+    body.classic .main-menu ul li a { padding: 12px 10px; white-space: normal; }
+
+    /* содержимое: широкие таблицы листаются, поля не вылезают за экран */
+    .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 10px; }
+    input, select, textarea { max-width: 100%; box-sizing: border-box; }
+    input, select, textarea, button { font-size: 16px; }   /* iPhone не увеличивает страницу при вводе */
+    textarea { width: 100%; }
+    img { max-width: 100%; }
+    form[name=filtr] { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    form[name=filtr] select { flex: 1 1 160px; }
+    .marquee { width: 100% !important; }
+    .checkin-box { max-width: none; }
+    .checkin-box button { min-height: 44px; }
+    h1, h2 { font-size: 20px; }
+}
+
+/* --- Телефон: карточки задач на доске — столбиком --- */
+@media (max-width: 700px) {
+    table.task-card, table.task-card > tbody, table.task-card > tbody > tr { display: block; width: 100%; box-sizing: border-box; }
+    table.task-card > caption { display: block; }
+    table.task-card > tbody > tr > th, table.task-card > tbody > tr > td { display: block; width: 100% !important; box-sizing: border-box; text-align: left; }
+    table.task-card > tbody > tr > td:last-child { display: flex; gap: 16px; align-items: center; }
+    table.task-card > tbody > tr > td:last-child br { display: none; }
+    .table-wrap:has(> table.task-card) { overflow: visible; }
+}
+
+/* --- Узкий телефон: плашка с именем под баннером --- */
+@media (max-width: 480px) {
+    table.cl-head > tbody > tr { flex-direction: column; }
+    table.cl-head td.banner { flex: none; }
+    table.cl-head td.banner img { max-width: none; }
+    table.cl-head td.cl-user { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; }
+    table.cl-head td.cl-user center { text-align: left; }
+}

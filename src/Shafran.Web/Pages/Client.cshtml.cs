@@ -54,7 +54,7 @@ public class ClientModel(AppDb db, UserCtx u, XmlImporter importer, IConfigurati
             // Принимаем через приёмник: запрос сохраняется целиком и разбирается.
             if (!inbox.Enabled || !inbox.IpAllowed(HttpContext)) return Unauthorized();
             var item = await inbox.CaptureAsync(HttpContext, ct);
-            var res = await inbox.ProcessAsync(item.Id, ct);
+            var res = await inbox.ProcessIfTrustedAsync(HttpContext, item.Id, ct);
             return Content("OK " + res);
         }
         if (!byKey && !await CanUploadAsync()) return Denied();

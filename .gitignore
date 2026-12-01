@@ -13,3 +13,4 @@ _to_delete/
 *.zip
 .DS_Store
 users.json
+src/Shafran.Web/keys/

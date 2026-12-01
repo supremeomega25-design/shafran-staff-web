@@ -1,0 +1,45 @@
+@page "/settings.php"
+@model SettingsModel
+@{
+    ViewData["Title"] = U.T("Sozlamalar");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<h2>@U.T("Sozlamalar")</h2>
+@if (Model.Msg != null) { <p class="@(Model.Msg.StartsWith("OK") ? "ok" : "err")">@Model.Msg</p> }
+<form method="post" class="settings">
+    @foreach (var g in AppSettings.Defs.GroupBy(d => d.Group))
+    {
+        <section class="settings-card">
+            <h3>@U.T(g.Key)</h3>
+            @foreach (var d in g)
+            {
+                var stored = Model.S.Stored(d.Key);
+                var fb = Model.S.Fallback(d.Key);
+                <div class="settings-row">
+                    <label for="@d.Key">
+                        <b>@U.T(d.Label)</b>
+                        <small>@U.T(d.Help)</small>
+                    </label>
+                    <div class="settings-input">
+                        @if (d.Options != null)
+                        {
+                            var cur = (int)(stored ?? fb);
+                            <select id="@d.Key" name="@d.Key">
+                                @foreach (var o in d.Options) { <option value="@o.Value" selected="@(o.Value == cur)">@U.T(o.Label)</option> }
+                            </select>
+                        }
+                        else
+                        {
+                            <input type="number" id="@d.Key" name="@d.Key" step="any" min="@d.Min.ToString(inv)" max="@d.Max.ToString(inv)"
+                                   value="@(stored?.ToString(inv))" placeholder="@fb.ToString(inv)" />
+                            <span>@d.Unit</span>
+                        }
+                        @if (stored != null) { <label class="reset"><input type="checkbox" name="reset_@d.Key" value="1" /> @U.T("standart") (@fb.ToString(inv))</label> }
+                        else { <small class="muted">@U.T("standart"): @fb.ToString(inv)</small> }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+    <button type="submit">@U.T("Saqlash")</button>
+</form>

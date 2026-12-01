@@ -1,3 +1,5 @@
+@inject AppSettings Settings
 @{
-    Layout = "_Layout";
+    // оформление выбирает админ на settings.php: 0 — классическое (как оригинал), 1 — современное
+    Layout = Settings.Get("UI:Theme") >= 1 ? "_Layout" : "_LayoutClassic";
 }

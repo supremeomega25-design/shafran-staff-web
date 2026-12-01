@@ -12,10 +12,10 @@
         <caption> @z.Text <small><small>(id: @z.Id)</small></small></caption>
         <tr>
             <th width="40%"> @z.Branch?.Name <br>
-                @if (z.Status == 0 && U.IsManager && !Model.One)
+                @if (z.Status == 0 && U.IsManager)
                 {
                     <a href="/zayavka_confirm.php?id=@z.Id"> <small> Tasdiqlash </small></a> <br>
-                    <a href="/zayavka.php?status=1&id=@z.Id" onclick="return confirm('Ishonchiz komilmi?')"> <small> Rad etish </small></a>
+                    <a href="/zayavka.php?status=1&id=@z.Id"> <small> Rad etish </small></a>
                 }
                 else if (z.Status != 0 && Model.All)
                 {
